@@ -16,7 +16,12 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Unzip `wayfarer-1.1.0.zip` into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. To load it every time, add that line to your add-ons in the launcher.
+Unzip `wayfarer-1.1.0.zip` into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
+To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
+
+```json
+"vanacore_extra": ["/addon load wayfarer"],
+```
 
 ## Commands
 
@@ -36,6 +41,7 @@ Most of these are on the SETTINGS tab as well.
 
 - The line knows walking only: no boats, airships, teleports or door puzzles.
 - Fame isn't checked, so a quest can say "Available" before your fame is high enough.
+- With Mistglass 0.9.3 or older, Wayfarer's tracker and arrow stay on screen while Mistglass's equipment screen is open.
 - Quest data was made from XI Forever 0.5.7. A later update may add quests it doesn't know.
 
 ## Credits
