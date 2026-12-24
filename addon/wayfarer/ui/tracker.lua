@@ -1,5 +1,5 @@
 --[[
-Chronicle - ui/tracker.lua
+Wayfarer - ui/tracker.lua
 The pinned quests and missions on screen, as a YunaUI-style piece: name, status and the step you are on.
 Above them, the Camp Training task (core/camp.lua): kills in this leveling area, with a bar.
 Drag it by its header. Click a name to open it in the window; click the box beside a step to tick it.
@@ -67,7 +67,7 @@ function T.draw(win)
     local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_NoScrollbar,
         ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
         ImGuiWindowFlags_NoBringToFrontOnFocus)
-    if imgui.Begin('Chronicle Tracker##chronicle_tracker', { true }, flags) then
+    if imgui.Begin('Wayfarer Tracker##wayfarer_tracker', { true }, flags) then
         local x, y = imgui.GetWindowPos()
         if math.abs(x - (cfg.tracker_x or 0)) > 1 or math.abs(y - (cfg.tracker_y or 0)) > 1 then
             cfg.tracker_x, cfg.tracker_y = math.floor(x), math.floor(y)
@@ -82,7 +82,7 @@ function T.draw(win)
         local ps = S.font('small')
         local cx, cy = imgui.GetCursorScreenPos()
         S.emblem(dl, cx + 6, cy + 8, 5)
-        dl:AddText({ cx + 18, cy + 1 }, S.col(S.C.dim), 'CHRONICLE  -  TRACKER')
+        dl:AddText({ cx + 18, cy + 1 }, S.col(S.C.dim), 'WAYFARER  -  TRACKER')
         S.unfont(ps)
         imgui.Dummy({ w - 24 - ins, 20 })
 
@@ -111,14 +111,14 @@ function T.draw(win)
                     win.toggle_pin(key)
                 end
                 if imgui.IsItemHovered() then
-                    imgui.SetTooltip('Click: open in Chronicle.  Right-click: unpin.')
+                    imgui.SetTooltip('Click: open in Wayfarer.  Right-click: unpin.')
                 end
                 if s ~= 'done' then                            -- the arrow's button: guide me to this one
                     local after_x, after_y = imgui.GetCursorScreenPos()
                     local gx, gy = x + w - 34 - ins / 2, ry - 1
                     imgui.SetCursorScreenPos({ gx, gy })
                     local on = guided and guided.key == key
-                    if imgui.InvisibleButton('##chron_tr_guide_' .. n, { 22, 20 }) then
+                    if imgui.InvisibleButton('##way_tr_guide_' .. n, { 22, 20 }) then
                         if on then win.guide(nil) else win.guide(key) end
                     end
                     local hot = imgui.IsItemHovered()
@@ -141,7 +141,7 @@ function T.draw(win)
                 elseif step then
                     local bx, by = imgui.GetCursorScreenPos()
                     imgui.SetCursorScreenPos({ rx + 16, by + 1 })
-                    if imgui.InvisibleButton('##chron_tr_tick_' .. n, { 12, 12 }) then
+                    if imgui.InvisibleButton('##way_tr_tick_' .. n, { 12, 12 }) then
                         win.set_tick(key, i, true)
                     end
                     local hot = imgui.IsItemHovered()

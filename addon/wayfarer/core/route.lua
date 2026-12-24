@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/route.lua
+Wayfarer - core/route.lua
 The line on the ground to where the guided quest goes: the way to walk in this zone (core/navmesh.lua), to the place itself
 or to the exit that leads there soonest (cdata/routes.lua), drawn as a ribbon with arrows running along it.
 What a wall hides is drawn faint. The maps are read from the server's folder; without them there is no line, only the arrow.

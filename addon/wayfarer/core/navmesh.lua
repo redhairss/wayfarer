@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/navmesh.lua
+Wayfarer - core/navmesh.lua
 Walking paths over the server's own navmeshes (server\navmeshes\*.nav, Detour tiles: what trusts and monsters walk on).
 Positions here are the game's: x, y across the ground, h the height (down is plus). In the file: x, -h, -y.
 

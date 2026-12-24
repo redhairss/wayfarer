@@ -1,5 +1,5 @@
 --[[
-Chronicle - ui/alerts.lua
+Wayfarer - ui/alerts.lua
 Small cards that slide in under the top of the screen:
   - "In progress here": when you enter a zone where a quest of yours is in progress.
   - "Quest nearby": when you come within range of an NPC who starts a quest you can take now (once per visit).
@@ -110,7 +110,7 @@ function A.draw(win)
         imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 })
         local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_NoMove,
             ImGuiWindowFlags_NoScrollbar, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoFocusOnAppearing)
-        if imgui.Begin('##chronicle_alert_' .. n, { true }, flags) then
+        if imgui.Begin('##wayfarer_alert_' .. n, { true }, flags) then
             local dl = imgui.GetWindowDrawList()
             if S.skinned then
                 S.glass(dl, x, y + slide, x + w, y + slide + h, 8, a)
@@ -129,7 +129,7 @@ function A.draw(win)
                 local it = c.items[i]
                 local ly = y + slide + 30 + (i - 1) * 22
                 imgui.SetCursorScreenPos({ x + 30, ly })
-                if imgui.InvisibleButton('##chron_al_' .. n .. '_' .. i, { w - 40, 20 }) then
+                if imgui.InvisibleButton('##way_al_' .. n .. '_' .. i, { w - 40, 20 }) then
                     win.select(it.key)
                 end
                 local hot = imgui.IsItemHovered()

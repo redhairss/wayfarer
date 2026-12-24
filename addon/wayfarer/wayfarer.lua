@@ -1,31 +1,31 @@
-addon.name    = 'chronicle'
+addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
 addon.version = '1.1.0'
-addon.desc    = 'Chronicle: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
+addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = ''
 
 --[[
-Chronicle, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE)
+Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE)
 
-  /chron                open or close the window (Ctrl+J does the same)
-  /chron tracker        show or hide the on-screen tracker
-  /chron alerts         turn the "in progress here" / "quest nearby" cards on or off
-  /chron find <words>   open the window searching for <words>
-  /chron guide          show or hide the quest arrow ("Guide me" on a quest picks which one it follows)
-  /chron guide mark     the light and name tag over the NPC on or off
-  /chron guide line     the line on the ground to walk along on or off
-  /chron autotick       ticking steps by themselves (talking to the step's NPC, starting a quest, reaching a zone)
-  /chron look           Mistglass's look or Chronicle's own (seen after /addon reload chronicle)
-  /chron key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
-  /chron places         put the windows back where they started
-  /chron reload         read the quest data again
+  /way                open or close the window (Ctrl+J does the same)
+  /way tracker        show or hide the on-screen tracker
+  /way alerts         turn the "in progress here" / "quest nearby" cards on or off
+  /way find <words>   open the window searching for <words>
+  /way guide          show or hide the quest arrow ("Guide me" on a quest picks which one it follows)
+  /way guide mark     the light and name tag over the NPC on or off
+  /way guide line     the line on the ground to walk along on or off
+  /way autotick       ticking steps by themselves (talking to the step's NPC, starting a quest, reaching a zone)
+  /way look           Mistglass's look or Wayfarer's own (seen after /addon reload wayfarer)
+  /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
+  /way places         put the windows back where they started
+  /way reload         read the quest data again
 
 Camp Training (the server's !camp tasks) shows at the top of the tracker; the per-kill "[Camp]" line is kept out
 of chat while the tracker is on.
 
 Quest and mission details: the Journal addon's data where Journal is installed (read in place, not copied), plus
 the XI Forever server's own quest list (cdata/server_quests.lua). Progress: the game's quest log packets.
-Banners: made with Krea for Chronicle. Font: TeX Gyre Adventor (GUST Font License, assets/fonts).
+Banners: made with Krea for Wayfarer. Font: TeX Gyre Adventor (GUST Font License, assets/fonts).
 ]]
 
 require('common')
@@ -50,7 +50,7 @@ local defaults = T{
     ticks = T{},
     all_eras = false,
     tracker_on = true,
-    look = 'mistglass',      -- or 'classic' (/chron look)
+    look = 'mistglass',      -- or 'classic' (/way look)
     alerts_on = true,
     alert_range = 25,
     win_w = 1080,
@@ -67,7 +67,7 @@ local defaults = T{
 
 local cfg = nil
 local dirty_at = nil
-local broken = {}            -- a part that had an error rests until /chron reload (the others go on)
+local broken = {}            -- a part that had an error rests until /way reload (the others go on)
 local last_version = -1
 local zone_names = {}
 
@@ -98,7 +98,7 @@ local function use(s)
 end
 
 local function say(text)
-    print('\30\81[Chronicle]\30\01 ' .. text)
+    print('\30\81[Wayfarer]\30\01 ' .. text)
 end
 
 local bound = nil
@@ -110,7 +110,7 @@ local function bind_key()
     end
     if cfg.key and cfg.key ~= '' then
         bound = cfg.key
-        cm:QueueCommand(-1, '/bind ' .. bound .. ' /chron')
+        cm:QueueCommand(-1, '/bind ' .. bound .. ' /way')
     end
 end
 
@@ -147,7 +147,7 @@ local function read_game()
     end)
 end
 
-ashita.events.register('load', 'chronicle_load', function()
+ashita.events.register('load', 'wayfarer_load', function()
     S.addon_path = path_of_addon()
     use(settings.load(defaults))
     S.has_skin = require('core.skin').installed(S.addon_path)
@@ -170,14 +170,14 @@ ashita.events.register('load', 'chronicle_load', function()
     bind_key()
 end)
 
-settings.register('settings', 'chronicle_settings', function(s)
+settings.register('settings', 'wayfarer_settings', function(s)
     if s ~= nil then
         use(s)
         bind_key()
     end
 end)
 
-ashita.events.register('unload', 'chronicle_unload', function()
+ashita.events.register('unload', 'wayfarer_unload', function()
     if cfg then
         cfg.progress = state.to_table()
         settings.save()
@@ -189,7 +189,7 @@ ashita.events.register('unload', 'chronicle_unload', function()
     S.release()
 end)
 
-ashita.events.register('packet_in', 'chronicle_packet', function(e)
+ashita.events.register('packet_in', 'wayfarer_packet', function(e)
     if e.id == 0x056 then
         state.on_packet(e.data_modified or e.data)
     elseif cfg and (e.id == 0x032 or e.id == 0x033 or e.id == 0x034 or e.id == 0x052) then
@@ -197,7 +197,7 @@ ashita.events.register('packet_in', 'chronicle_packet', function(e)
     end
 end)
 
-ashita.events.register('text_in', 'chronicle_text', function(e)
+ashita.events.register('text_in', 'wayfarer_text', function(e)
     if cfg == nil then
         return
     end
@@ -214,9 +214,9 @@ ashita.events.register('text_in', 'chronicle_text', function(e)
     end
 end)
 
-ashita.events.register('command', 'chronicle_command', function(e)
+ashita.events.register('command', 'wayfarer_command', function(e)
     local args = e.command:args()
-    if #args == 0 or (args[1]:lower() ~= '/chron' and args[1]:lower() ~= '/chronicle') then
+    if #args == 0 or (args[1]:lower() ~= '/way' and args[1]:lower() ~= '/wayfarer') then
         return
     end
     e.blocked = true
@@ -234,7 +234,7 @@ ashita.events.register('command', 'chronicle_command', function(e)
     elseif sub == 'look' then
         cfg.look = (cfg.look == 'classic') and 'mistglass' or 'classic'
         settings.save()
-        say('Look: ' .. cfg.look .. '. Type /addon reload chronicle to see it.')
+        say('Look: ' .. cfg.look .. '. Type /addon reload wayfarer to see it.')
     elseif sub == 'find' then
         window.search[1] = table.concat(args, ' ', 3)
         cfg.tab = 'quests'
@@ -264,9 +264,9 @@ ashita.events.register('command', 'chronicle_command', function(e)
     elseif sub == 'key' then
         local key = args[3]
         if key == nil then
-            say('Key: ' .. (cfg.key ~= '' and cfg.key or 'none') .. '.  /chron key ^j is Ctrl+J, !j is Alt+J, off for none.')
+            say('Key: ' .. (cfg.key ~= '' and cfg.key or 'none') .. '.  /way key ^j is Ctrl+J, !j is Alt+J, off for none.')
         elseif not key:match('^[%^!@#+]*%w+$') then
-            say('That is not a key I can use. Example: /chron key ^j')
+            say('That is not a key I can use. Example: /way key ^j')
         else
             cfg.key = key:lower() == 'off' and '' or key
             bind_key()
@@ -284,7 +284,7 @@ ashita.events.register('command', 'chronicle_command', function(e)
         arrow.forget()
         say(string.format('%d quests and missions read%s.', #db.entries, db.journal_found and '' or ' (Journal data not found)'))
     else
-        say('/chron  |  /chron tracker  |  /chron alerts  |  /chron guide [line|mark|debug]  |  /chron autotick  |  /chron find <words>  |  /chron key <key|off>  |  /chron places  |  /chron reload')
+        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way key <key|off>  |  /way places  |  /way reload')
     end
 end)
 
@@ -296,7 +296,7 @@ local PARTS = {
     { 'alerts', function() alerts.update(window); alerts.draw(window) end },
 }
 
-ashita.events.register('d3d_present', 'chronicle_present', function()
+ashita.events.register('d3d_present', 'wayfarer_present', function()
     if cfg == nil then
         return
     end
@@ -310,7 +310,7 @@ ashita.events.register('d3d_present', 'chronicle_present', function()
             if not ok then
                 broken[p[1]] = true
                 say(string.format('The %s stopped: %s', p[1], tostring(err)))
-                say('/chron reload starts it again.')
+                say('/way reload starts it again.')
                 if p[1] == 'arrow' then
                     pcall(arrow.unload)
                 end

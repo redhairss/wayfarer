@@ -1,7 +1,7 @@
 --[[
-Chronicle - core/skin.lua
+Wayfarer - core/skin.lua
 The Mistglass look: its glass, metal frames and lettering, read from the mistglass addon's folder beside this one.
-Without that folder (or with /chron look classic) Chronicle keeps its own look.
+Without that folder (or with /way look classic) Wayfarer keeps its own look.
 ]]
 
 local imgui = require('imgui')

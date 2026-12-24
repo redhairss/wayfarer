@@ -1,5 +1,5 @@
 --[[
-Chronicle - ui/arrow.lua
+Wayfarer - ui/arrow.lua
 The quest arrow on the screen (a small YunaUI-style plate you can drag) and the name tag over the NPC.
 It follows the quest you chose with "Guide me" (the quest's page or the tracker's arrow), else your top pinned quest.
 ]]
@@ -76,7 +76,7 @@ function A.draw(win, zone_name_of)
     if not line_ok then
         A.line_err = tostring(line_err)
         route.stop()
-        print('[Chronicle] the line on the ground stopped: ' .. A.line_err)
+        print('[Wayfarer] the line on the ground stopped: ' .. A.line_err)
     end
     guide.mark(spot, (here or spot ~= t) and cfg.guide_mark, S.MARK or '#E3447F')
 
@@ -90,7 +90,7 @@ function A.draw(win, zone_name_of)
     local pushed = S.font('body')
     local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_NoScrollbar,
         ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoBringToFrontOnFocus)
-    if imgui.Begin('Chronicle Guide##chronicle_guide', { true }, flags) then
+    if imgui.Begin('Wayfarer Guide##wayfarer_guide', { true }, flags) then
         local x, y = imgui.GetWindowPos()
         if math.abs(x - (cfg.guide_x or 0)) > 1 or math.abs(y - (cfg.guide_y or 0)) > 1 then
             cfg.guide_x, cfg.guide_y = math.floor(x), math.floor(y)
@@ -133,7 +133,7 @@ function A.draw(win, zone_name_of)
             line2 = string.format('%d yalms', math.floor((route.left or guide.dist or 0) + 0.5))
                 .. (route.hops > 1 and ('  -  ' .. route.hops .. ' zones to ' .. t.zone) or (t.kind == 'npc' and ('  -  then ' .. t.npc) or ''))
         elseif t.kind == 'zone' then
-            line1, line2 = 'Head to ' .. t.zone, 'Then open Chronicle for the step'
+            line1, line2 = 'Head to ' .. t.zone, 'Then open Wayfarer for the step'
         elseif not here then
             line1, line2 = t.npc, 'In ' .. t.zone
         elseif guide.dist and guide.dist <= 4 then
@@ -156,7 +156,7 @@ function A.draw(win, zone_name_of)
             win.select(e.key)
         end
         if hov then
-            imgui.SetTooltip('Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/chron guide).')
+            imgui.SetTooltip('Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/way guide).')
         end
     end
     imgui.End()

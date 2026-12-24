@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/camp.lua
+Wayfarer - core/camp.lua
 Camp Training (the server's custom/late/camp_training.lua) prints "[Camp] ..." lines: defeat a number of monsters in
 the leveling area you are in. This reads them so the tracker can show the task: "[Camp] Valkurm Dunes: Kills 3/10".
 The per-kill line is hidden from chat while the tracker is on.

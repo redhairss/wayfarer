@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/state.lua
+Wayfarer - core/state.lua
 Your quest and mission progress, read from the game's own log packet (0x056: the server sends it at every log in
 and zone change, and when a quest or mission moves). Kept per character between sessions (cache.lua in the
 addon's settings) so the log is right even before the first packet after a reload.

@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/autotick.lua
+Wayfarer - core/autotick.lua
 Ticks the step you're on by itself, for quests and missions in progress:
 
   - you talk to the NPC the step names: ticked when that conversation or cutscene ends (the game's "event" packets:
@@ -92,7 +92,7 @@ local function talked(win, who, say)
 end
 
 -----------------------------------
--- events from chronicle.lua
+-- events from wayfarer.lua
 -----------------------------------
 -- another character: nothing of the last one's log counts
 function T.reset()

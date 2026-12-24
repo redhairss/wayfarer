@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes cdata/npcs.lua: where the NPCs named in cdata/server_quests.lua stand, from the server's npcs.yaml files
-(LandSandBoat, GPLv3). usage: build_npcs.py <server folder> <chronicle folder>"""
+(LandSandBoat, GPLv3). usage: build_npcs.py <server folder> <wayfarer folder>"""
 import os, re, sys
 server, addon = sys.argv[1:3]
 norm = lambda s: re.sub(r"[\s'.\-\[\]()_]", '', s.lower())

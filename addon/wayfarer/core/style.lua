@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/style.lua
+Wayfarer - core/style.lua
 The look: YunaUI's dark glass panels, white type in TeX Gyre Adventor (the font YunaUI's chat uses, GUST Font
 License, assets/fonts), a magenta accent, and the painted banners in assets/banners.
 ]]

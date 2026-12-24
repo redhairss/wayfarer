@@ -1,6 +1,6 @@
 --[[
-Chronicle - core/db.lua
-Every quest and mission Chronicle knows, with its status for your character.
+Wayfarer - core/db.lua
+Every quest and mission Wayfarer knows, with its status for your character.
 
 Where the details come from:
   1. The Journal addon's data files (Kxteel's Journal, quests and missions with NPCs, places, rewards and
@@ -127,7 +127,7 @@ function DB.load(addon_path, install_path)
     DB.entries, DB.by_key, DB.problems = {}, {}, {}
     DB.npc_names, DB.npc_pos, DB.counted, DB.starts = {}, {}, nil, nil
 
-    -- Journal sits beside Chronicle (VanaCore keeps Ashita addons in addons\\ashita, plain Ashita in addons)
+    -- Journal sits beside Wayfarer (VanaCore keeps Ashita addons in addons\\ashita, plain Ashita in addons)
     local jdir, jf = nil, nil
     for _, d in ipairs({ addon_path .. '..' .. SEP .. 'journal' .. SEP,
                          install_path .. 'addons' .. SEP .. 'journal' .. SEP,

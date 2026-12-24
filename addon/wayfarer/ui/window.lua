@@ -1,5 +1,5 @@
 --[[
-Chronicle - ui/window.lua
+Wayfarer - ui/window.lua
 The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
 the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, pin to the tracker).
 ]]
@@ -12,9 +12,9 @@ local state = require('core.state')
 local W = {}
 
 W.open = { false }
-W.cfg = nil              -- the settings (chronicle.lua)
+W.cfg = nil              -- the settings (wayfarer.lua)
 W.ctx = {}               -- { level, zone_name, zone_id } from the game, each frame
-W.on_change = nil        -- called when a setting changed (chronicle.lua saves)
+W.on_change = nil        -- called when a setting changed (wayfarer.lua saves)
 W.search = { '' }
 
 local TABS = {
@@ -184,11 +184,11 @@ end
 local function header(dl, x, y, w)
     S.emblem(dl, x + 26 + (S.inset or 0), y + 28, 11)
     local p = S.font('title')
-    dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "CHRONICLE")
+    dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "WAYFARER")
     S.unfont(p)
     local tx = x + 200
     for _, t in ipairs(TABS) do
-        if S.tab('##chron_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 16, 100, 26) then
+        if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 16, 100, 26) then
             W.cfg.tab = t.key
             W.search[1] = ''
             changed()
@@ -203,9 +203,9 @@ local function header(dl, x, y, w)
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
     imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 12, 4 })
     if imgui.InputTextWithHint then
-        imgui.InputTextWithHint('##chron_search', 'Search quests, NPCs, rewards...', W.search, 64)
+        imgui.InputTextWithHint('##way_search', 'Search quests, NPCs, rewards...', W.search, 64)
     else
-        imgui.InputText('##chron_search', W.search, 64)
+        imgui.InputText('##way_search', W.search, 64)
     end
     imgui.PopStyleVar(2)
     imgui.PopStyleColor(1)
@@ -213,7 +213,7 @@ local function header(dl, x, y, w)
     -- close
     local cx, cy = x + w - 30, y + 28
     imgui.SetCursorScreenPos({ cx - 11, cy - 11 })
-    if imgui.InvisibleButton('##chron_close', { 22, 22 }) then
+    if imgui.InvisibleButton('##way_close', { 22, 22 }) then
         W.open[1] = false
     end
     local hot = imgui.IsItemHovered()
@@ -230,7 +230,7 @@ local function area_row(dl, a, kind, selected)
     local x, y = imgui.GetCursorScreenPos()
     local w = imgui.GetContentRegionAvail()
     local h = 52
-    local clicked = imgui.InvisibleButton('##chron_area_' .. kind .. a.key, { w, h })
+    local clicked = imgui.InvisibleButton('##way_area_' .. kind .. a.key, { w, h })
     local hot = imgui.IsItemHovered()
     if selected then
         dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_sel), 6)
@@ -290,7 +290,7 @@ local function left_column(dl)
         imgui.Dummy({ 1, 8 })
         imgui.SetCursorPosX(imgui.GetCursorPosX() + 8)
         local all = { W.cfg.all_eras }
-        if imgui.Checkbox('Later expansions##chron_eras', all) then
+        if imgui.Checkbox('Later expansions##way_eras', all) then
             W.cfg.all_eras = all[1]
             changed()
         end
@@ -333,7 +333,7 @@ local function filters(dl)
         local tw = imgui.CalcTextSize(f.text)
         local w = tw + 18
         imgui.SetCursorScreenPos({ cx, y })
-        if imgui.InvisibleButton('##chron_f_' .. f.key, { w, 22 }) then
+        if imgui.InvisibleButton('##way_f_' .. f.key, { w, 22 }) then
             W.cfg.filter = f.key
             changed()
         end
@@ -356,7 +356,7 @@ local function entry_row(dl, item)
     local x, y = imgui.GetCursorScreenPos()
     local w = imgui.GetContentRegionAvail()
     local h = 46
-    if imgui.InvisibleButton('##chron_e_' .. e.key, { w, h }) then
+    if imgui.InvisibleButton('##way_e_' .. e.key, { w, h }) then
         W.cfg.selected = e.key
         changed()
     end
@@ -386,7 +386,7 @@ end
 local function middle_column(dl)
     filters(dl)
     local list = current_list()
-    imgui.BeginChild('##chron_list_scroll', { 0, 0 }, false)
+    imgui.BeginChild('##way_list_scroll', { 0, 0 }, false)
     local ldl = imgui.GetWindowDrawList()
     if #list == 0 then
         local x, y = imgui.GetCursorScreenPos()
@@ -481,19 +481,19 @@ local function detail(dl)
     -- pin button
     local bx, by = imgui.GetCursorScreenPos()
     local pinned = W.pinned(e.key)
-    local pin_clicked, pw = S.button('##chron_pin', pinned and 'Unpin from tracker' or 'Pin to tracker', bx + 4, by, pinned and S.C.dim or S.C.accent)
+    local pin_clicked, pw = S.button('##way_pin', pinned and 'Unpin from tracker' or 'Pin to tracker', bx + 4, by, pinned and S.C.dim or S.C.accent)
     if pin_clicked then
         W.toggle_pin(e.key)
     end
     if s ~= 'done' then
         local guiding = W.cfg.guide_on and W.cfg.guide_key == e.key
-        if S.button('##chron_guide', guiding and 'Stop guiding' or 'Guide me', bx + 14 + pw, by, guiding and S.C.dim or S.C.accent2) then
+        if S.button('##way_guide', guiding and 'Stop guiding' or 'Guide me', bx + 14 + pw, by, guiding and S.C.dim or S.C.accent2) then
             if guiding then W.guide(nil) else W.guide(e.key) end      -- (not "guiding and nil or key": that is always the key)
         end
     end
     imgui.SetCursorScreenPos({ bx, by + 36 })
 
-    imgui.BeginChild('##chron_sheet', { 0, 0 }, false)
+    imgui.BeginChild('##way_sheet', { 0, 0 }, false)
     imgui.PushTextWrapPos(0)
     if e.kind == 'mission' then
         info_row('Type', e.mtype)
@@ -522,7 +522,7 @@ local function detail(dl)
         for i, step in ipairs(steps) do
             local cx, cy = imgui.GetCursorScreenPos()
             imgui.SetCursorScreenPos({ cx, cy + 2 })
-            if imgui.InvisibleButton('##chron_tick_' .. i, { 18, 18 }) then
+            if imgui.InvisibleButton('##way_tick_' .. i, { 18, 18 }) then
                 W.set_tick(e.key, i, not ticks[i])
             end
             local hot = imgui.IsItemHovered()
@@ -548,7 +548,7 @@ local function detail(dl)
         imgui.PopStyleColor(1)
         imgui.Dummy({ 1, 4 })
         local nx, ny = imgui.GetCursorScreenPos()
-        if S.button('##chron_next', nxt.name, nx, ny, S.C.accent2) then
+        if S.button('##way_next', nxt.name, nx, ny, S.C.accent2) then
             W.select(nxt.key)
         end
     elseif e.src == 'server' then
@@ -591,7 +591,7 @@ function settings_page()
             S.unfont(ps)
         else
             local v = { cfg[o[1]] ~= false }
-            if imgui.Checkbox(o[2] .. '##chron_set_' .. o[1], v) then
+            if imgui.Checkbox(o[2] .. '##way_set_' .. o[1], v) then
                 cfg[o[1]] = v[1]
                 changed()
             end
@@ -604,19 +604,19 @@ function settings_page()
     imgui.Dummy({ 1, 10 })
     local range = { cfg.alert_range or 25 }
     imgui.PushItemWidth(240)
-    if imgui.SliderInt('Alert distance (yalms)##chron_range', range, 5, 50) then
+    if imgui.SliderInt('Alert distance (yalms)##way_range', range, 5, 50) then
         cfg.alert_range = range[1]
         changed()
     end
     imgui.PopItemWidth()
     imgui.Dummy({ 1, 12 })
     local x, y = imgui.GetCursorScreenPos()
-    local clicked, bw = S.button('##chron_places', 'Put the windows back', x, y, S.C.accent2)
+    local clicked, bw = S.button('##way_places', 'Put the windows back', x, y, S.C.accent2)
     if clicked then
         W.reset_places()
     end
     if S.has_skin then
-        if S.button('##chron_look', cfg.look == 'classic' and 'Use the Mistglass look' or 'Use the classic look', x + bw + 10, y, S.C.accent2) then
+        if S.button('##way_look', cfg.look == 'classic' and 'Use the Mistglass look' or 'Use the classic look', x + bw + 10, y, S.C.accent2) then
             cfg.look = cfg.look == 'classic' and 'mistglass' or 'classic'
             changed()
             W.look_changed = true
@@ -624,7 +624,7 @@ function settings_page()
         if W.look_changed then
             imgui.SetCursorScreenPos({ x, y + 40 })
             imgui.PushStyleColor(ImGuiCol_Text, S.C.active)
-            imgui.TextUnformatted('Type /addon reload chronicle to see it.')
+            imgui.TextUnformatted('Type /addon reload wayfarer to see it.')
             imgui.PopStyleColor(1)
         end
     end
@@ -665,7 +665,7 @@ function W.draw()
     local pushed = S.font('body')
     local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_NoScrollbar,
         ImGuiWindowFlags_NoScrollWithMouse)
-    if imgui.Begin('Chronicle##chronicle_main', W.open, flags) then
+    if imgui.Begin('Wayfarer##wayfarer_main', W.open, flags) then
         local x, y = imgui.GetWindowPos()
         local w, h = imgui.GetWindowSize()
         if math.abs(w - (cfg.win_w or 0)) > 2 or math.abs(h - (cfg.win_h or 0)) > 2 then
@@ -686,26 +686,26 @@ function W.draw()
         local ch = h - top - 14
         if cfg.tab == 'settings' and W.search[1] == '' then
             imgui.SetCursorScreenPos({ x + 24, y + top })
-            imgui.BeginChild('##chron_settings', { w - 48, ch }, false)
+            imgui.BeginChild('##way_settings', { w - 48, ch }, false)
             settings_page()
             imgui.EndChild()
         else
         local lw, mw = 236, 340
         imgui.SetCursorScreenPos({ x + 14, y + top })
-        imgui.BeginChild('##chron_left', { lw, ch }, false)
+        imgui.BeginChild('##way_left', { lw, ch }, false)
         left_column(imgui.GetWindowDrawList())
         imgui.EndChild()
 
         dl:AddLine({ x + 14 + lw + 8, y + top }, { x + 14 + lw + 8, y + top + ch }, S.col(S.C.line), 1)
         imgui.SetCursorScreenPos({ x + 14 + lw + 16, y + top })
-        imgui.BeginChild('##chron_mid', { mw, ch }, false)
+        imgui.BeginChild('##way_mid', { mw, ch }, false)
         middle_column(imgui.GetWindowDrawList())
         imgui.EndChild()
 
         local rx = x + 14 + lw + 16 + mw + 8
         dl:AddLine({ rx, y + top }, { rx, y + top + ch }, S.col(S.C.line), 1)
         imgui.SetCursorScreenPos({ rx + 14, y + top })
-        imgui.BeginChild('##chron_right', { x + w - rx - 28, ch }, false)
+        imgui.BeginChild('##way_right', { x + w - rx - 28, ch }, false)
         detail(imgui.GetWindowDrawList())
         imgui.EndChild()
         end

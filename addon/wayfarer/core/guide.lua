@@ -1,5 +1,5 @@
 --[[
-Chronicle - core/guide.lua
+Wayfarer - core/guide.lua
 The quest arrow: where the guided quest wants you to go, and which way that is on the screen.
 
   Target:  a quest not started yet -> the NPC who gives it.
@@ -22,7 +22,7 @@ local G = {}
 G.target = nil           -- { key, label, npc, zone_id, zone, x, y, z, live, kind = 'npc' | 'zone' }
 G.dist = nil
 G.angle = nil            -- radians, 0 = straight ahead on the screen, clockwise
-G.facing_from = 'none'   -- 'camera', 'character' or 'none' (for /chron guide debug)
+G.facing_from = 'none'   -- 'camera', 'character' or 'none' (for /way guide debug)
 G.why = ''
 
 local V = rawget(_G, 'vana')

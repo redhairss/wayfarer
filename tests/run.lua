@@ -143,11 +143,11 @@ local function missions(nation, cur, zil, cop) handlers.packet_in({ id = 0x56, d
 
 if os.getenv('SETTINGS') then local f = loadstring((raw(os.getenv('SETTINGS')):read('*a'))); SAVED = f() end
 if look == 'classic' and SAVED then SAVED.look = 'classic' end
-dofile(dir .. '/chronicle.lua')
+dofile(dir .. '/wayfarer.lua')
 handlers.load()
 local db, st_, win, S = require('core.db'), require('core.state'), require('ui.window'), require('core.style')
 local cfg = win.cfg
-ok(cmds[1] == '/bind ^j /chron', 'the key is bound')
+ok(cmds[1] == '/bind ^j /way', 'the key is bound')
 ok((#db.problems == 0), 'data loads: ' .. table.concat(db.problems, '; '))
 ok(db.journal_found == (jmode == 'journal'), 'journal found or not')
 frame()
@@ -181,8 +181,8 @@ end
 local bl = {} for k in pairs(bad) do bl[#bl + 1] = k end table.sort(bl)
 realprint('zones not known by the game\'s names: ' .. #bl .. '  ' .. table.concat(bl, ' | '):sub(1, 700))
 -- every tab, every entry
-cmd('/chron'); ok(win.open[1], '/chron opens')
-for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'settings' }) do frame('##chron_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##chron_f_' .. f) end frame('##chron_f_all') end
+cmd('/way'); ok(win.open[1], '/way opens')
+for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end
 cfg.all_eras = true
 for _, e in ipairs(db.entries) do win.select(e.key); if #e.name > 30 or e.id == nil or (_ % 9 == 0) then frame() end end
 for _, e in ipairs(db.entries) do if e.steps and _ % 5 == 0 then cfg.guide_key, cfg.guide_on = e.key, true; frame() end end
@@ -192,10 +192,10 @@ cfg.all_eras = false
 local key = jmode == 'journal' and 'q:sandoria:2' or 'q:sandoria:2'
 cfg.pins, cfg.ticks, cfg.camp = {}, {}, nil
 log(0x50, { 2 }); log(0x90, {})
-win.select(key); frame('##chron_pin'); ok(win.pinned(key), 'pinned by its button')
+win.select(key); frame('##way_pin'); ok(win.pinned(key), 'pinned by its button')
 if cfg.guide_key == key then win.guide(nil) end
-frame('##chron_guide'); ok(cfg.guide_key == key and cfg.guide_on, 'guide me'); frame('##chron_guide'); ok(not cfg.guide_on, 'stop guiding')
-if jmode == 'journal' then cfg.autotick, cfg.ticks = false, {}; frame('##chron_tick_1'); ok(cfg.ticks[key] == '1', 'tick a step'); cfg.autotick = true end
+frame('##way_guide'); ok(cfg.guide_key == key and cfg.guide_on, 'guide me'); frame('##way_guide'); ok(not cfg.guide_on, 'stop guiding')
+if jmode == 'journal' then cfg.autotick, cfg.ticks = false, {}; frame('##way_tick_1'); ok(cfg.ticks[key] == '1', 'tick a step'); cfg.autotick = true end
 -- search from the overview
 cfg.tab, win.search[1] = 'overview', 'regine'; frame(); ok(has('Flyers for Regine'), 'search from the overview'); win.search[1] = ''
 cfg.tab, win.search[1] = 'settings', 'regine'; frame(); ok(has('Flyers for Regine'), 'search from the settings page'); win.search[1] = ''
@@ -213,18 +213,18 @@ if jmode == 'journal' then
     ok(cfg.ticks[key] == '1', 'talking to Rosel ticks "' .. tostring(step) .. '"')
 end
 -- settings page
-frame('##chron_tab_settings'); frame('Tracker##chron_set_tracker_on'); ok(cfg.tracker_on == false, 'tracker off'); frame('Tracker##chron_set_tracker_on'); ok(cfg.tracker_on == true, 'tracker on')
+frame('##way_tab_settings'); frame('Tracker##way_set_tracker_on'); ok(cfg.tracker_on == false, 'tracker off'); frame('Tracker##way_set_tracker_on'); ok(cfg.tracker_on == true, 'tracker on')
 -- key
-cmds = {}; cmd('/chron key !k'); ok(cmds[1] == '/unbind ^j' and cmds[2] == '/bind !k /chron', 'key changed'); cmd('/chron key off'); ok(cfg.key == '', 'key off'); cmd('/chron key ^j')
-cmd('/chron key "x;/quit"'); ok(cfg.key == '^j', 'a bad key is refused')
+cmds = {}; cmd('/way key !k'); ok(cmds[1] == '/unbind ^j' and cmds[2] == '/bind !k /way', 'key changed'); cmd('/way key off'); ok(cfg.key == '', 'key off'); cmd('/way key ^j')
+cmd('/way key "x;/quit"'); ok(cfg.key == '^j', 'a bad key is refused')
 -- small screen
-win.guide(key); cfg.pins = { key }; D = { x = 1024, y = 768 }; cmd('/chron places'); frame()
-for id, w in pairs(winpos) do if id:find('Chronicle') then ok(w.pos[1] >= 0 and w.pos[2] >= 0 and w.pos[1] + w.size[1] <= 1024 and w.pos[2] < 768, id .. ' is on a small screen') end end
-D = { x = 1920, y = 1080 }; cmd('/chron places'); frame()
+win.guide(key); cfg.pins = { key }; D = { x = 1024, y = 768 }; cmd('/way places'); frame()
+for id, w in pairs(winpos) do if id:find('Wayfarer') then ok(w.pos[1] >= 0 and w.pos[2] >= 0 and w.pos[1] + w.size[1] <= 1024 and w.pos[2] < 768, id .. ' is on a small screen') end end
+D = { x = 1920, y = 1080 }; cmd('/way places'); frame()
 -- one part breaks: the others go on, and nothing is switched off for good
 local tr = require('ui.tracker'); local real = tr.draw; tr.draw = function() error('boom') end
 frame(); ok(said[#said - 1]:find('tracker stopped', 1, true), 'the error is told'); local c0 = #said; frame(); ok(#said == c0, 'once'); ok(cfg.tracker_on and cfg.alerts_on, 'settings kept'); tr.draw = real
-cmd('/chron reload'); frame(); ok(win.open[1], 'reload')
+cmd('/way reload'); frame(); ok(win.open[1], 'reload')
 -- another character
 local p = cfg.pins; onset({}); ok(win.cfg.pins ~= p and #win.cfg.pins == 0, 'another character has their own pins'); local a = win.cfg.pins; onset({}); ok(win.cfg.pins ~= a, 'and no shared table')
 frame()
