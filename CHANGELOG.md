@@ -10,4 +10,4 @@
 - No more "quest nearby" cards for finished quests just after logging in.
 - Windows always open on the screen, small screens included. Long names are cut to fit.
 - An error in one part no longer switches the other parts off for good.
-- Search works from every tab but THIS ZONE, which searches that zone.
+- Searching from OVERVIEW or SETTINGS now looks through every quest and mission.
