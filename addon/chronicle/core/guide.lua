@@ -128,7 +128,7 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
         build_index(zone_name_of)
     end
     local here = ctx.zone_id
-    local home = e.zone and db.zone_ids[db.norm(e.zone)] or nil     -- (the zone the quest starts in)
+    local home = e.zone and db.zone_ids[db.znorm(e.zone)] or nil     -- (the zone the quest starts in)
     local function npc_target(name, why, prefer)
         local p, real = spot_of(name, here, prefer or home)
         if p == nil then

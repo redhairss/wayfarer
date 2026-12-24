@@ -465,11 +465,13 @@ local function detail(dl)
     S.unfont(p)
     local px = x + 20
     local py = y + bh - 18
-    px = px + S.pill(dl, px, py, S.STATUS_NAME[s], S.C[s], true) + 6
+    if s ~= 'unknown' or e.scripted ~= false then
+        px = px + S.pill(dl, px, py, S.STATUS_NAME[s], S.C[s], true) + 6
+    end
     if e.repeatable then
         px = px + S.pill(dl, px, py, 'Repeatable', S.C.accent2) + 6
     end
-    if e.scripted == false then
+    if e.scripted == false and s == 'unknown' then
         px = px + S.pill(dl, px, py, 'Not on this server', S.C.locked) + 6
     elseif e.src == 'server' then
         px = px + S.pill(dl, px, py, 'Server data', S.C.faint) + 6
@@ -682,7 +684,7 @@ function W.draw()
 
         local top = 70
         local ch = h - top - 14
-        if cfg.tab == 'settings' then
+        if cfg.tab == 'settings' and W.search[1] == '' then
             imgui.SetCursorScreenPos({ x + 24, y + top })
             imgui.BeginChild('##chron_settings', { w - 48, ch }, false)
             settings_page()

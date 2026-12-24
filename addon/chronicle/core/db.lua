@@ -62,6 +62,11 @@ local function norm(s)
 end
 DB.norm = norm
 
+local function znorm(s)                                      -- (a zone: "The Sanctuary of Zi'Tah" and "Sanctuary of Zi'Tah" are one)
+    return (norm(s):gsub('^the', ''))
+end
+DB.znorm = znorm
+
 -- requires the Journal's own data modules with its folder first on the search path, then puts the path back
 local function journal_require(dir, names)
     local saved_path, saved_cpath = package.path, package.cpath
@@ -97,7 +102,7 @@ local function add(e)
     e.key = e.id ~= nil and key or ((e.kind == 'mission' and 'm:' or 'q:') .. e.area .. ':' .. (e.jid or e.name))
     e.search = (e.name .. ' ' .. (e.npc or '') .. ' ' .. (e.zone or '') .. ' ' .. (e.reward or '')):lower()
     e.level = e.level or level_of(e.req)
-    e.nzone, e.nnpc = norm(e.zone), norm(e.npc)            -- (worked out once: the lists and alerts compare them often)
+    e.nzone, e.nnpc = znorm(e.zone), norm(e.npc)            -- (worked out once: the lists and alerts compare them often)
     e.nprereq = (e.prereq and e.prereq ~= '') and norm(e.prereq) or nil
     DB.entries[#DB.entries + 1] = e
     DB.by_key[e.key] = e
@@ -212,13 +217,13 @@ function DB.learn_zones(get_name)
     for id = 0, 300 do
         local ok, n = pcall(get_name, id)
         if ok and n and n ~= '' then
-            DB.zone_ids[norm(n)] = id
+            DB.zone_ids[znorm(n)] = id
         end
     end
 end
 
 function DB.region_of(zone_name)
-    local id = DB.zone_ids[norm(zone_name)]
+    local id = DB.zone_ids[znorm(zone_name)]
     return id and DB.regions[id] or nil
 end
 
@@ -236,6 +241,9 @@ local function quest_status(e, lvl)
     end
     if (state.quest.completed[e.area] or {})[e.id] then
         return DB.DONE
+    end
+    if e.scripted == false then                            -- (the server has no script for it: nobody can take it)
+        return DB.UNKNOWN
     end
     if e.level and lvl and lvl < e.level then
         return DB.LOCKED
@@ -320,8 +328,8 @@ function DB.index_names()
             DB.by_name[norm(e.name)] = DB.by_name[norm(e.name)] or e
             -- a zone's id from where the quest's NPC stands (the game's own names fill the rest: learn_zones)
             local spots = e.zone and e.npc and DB.npc_pos[norm(e.npc)]
-            if spots and #spots == 1 and DB.zone_ids[norm(e.zone)] == nil then
-                DB.zone_ids[norm(e.zone)] = spots[1][1]
+            if spots and #spots == 1 and DB.zone_ids[e.nzone] == nil then
+                DB.zone_ids[e.nzone] = spots[1][1]
             end
         end
     end
@@ -330,7 +338,7 @@ end
 -- entries of one list, filtered: { kind, area, text, show = { done, active, open, locked } }
 function DB.list(f, lvl)
     local out = {}
-    local zone = f.zone and norm(f.zone)
+    local zone = f.zone and znorm(f.zone)
     local text = f.text and f.text ~= '' and f.text:lower() or nil
     for _, e in ipairs(DB.entries) do
         if (f.kind == nil or e.kind == f.kind) and (f.area == nil or e.area == f.area)
@@ -389,8 +397,10 @@ function DB.counts(kind, area, lvl)
     DB.counted[kind .. area] = c
     for _, e in ipairs(DB.entries) do
         if e.kind == kind and e.area == area and e.id ~= nil then
-            c.total = c.total + 1
             local s = DB.status(e, lvl)
+            if s ~= DB.UNKNOWN then
+                c.total = c.total + 1
+            end
             if s == DB.DONE then
                 c.done = c.done + 1
             elseif s == DB.ACTIVE then
