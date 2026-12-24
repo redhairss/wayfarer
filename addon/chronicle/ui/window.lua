@@ -1,0 +1,717 @@
+--[[
+Chronicle - ui/window.lua
+The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
+the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, pin to the tracker).
+]]
+
+local imgui = require('imgui')
+local S = require('core.style')
+local db = require('core.db')
+local state = require('core.state')
+
+local W = {}
+
+W.open = { false }
+W.cfg = nil              -- the settings (chronicle.lua)
+W.ctx = {}               -- { level, zone_name, zone_id } from the game, each frame
+W.on_change = nil        -- called when a setting changed (chronicle.lua saves)
+W.search = { '' }
+
+local TABS = {
+    { key = 'overview', text = 'OVERVIEW' },
+    { key = 'missions', text = 'MISSIONS' },
+    { key = 'quests', text = 'QUESTS' },
+    { key = 'here', text = 'THIS ZONE' },
+    { key = 'settings', text = 'SETTINGS' },
+}
+
+local FILTERS = {
+    { key = 'all', text = 'All' },
+    { key = 'active', text = 'In progress' },
+    { key = 'open', text = 'Available' },
+    { key = 'done', text = 'Done' },
+    { key = 'locked', text = 'Locked' },
+}
+
+local ORDER = { active = 1, open = 2, locked = 3, unknown = 4, done = 5 }
+
+local cache = { version = -1, key = nil, list = {} }
+local settings_page                                            -- (further down)
+
+local function changed()
+    cache.version = -1
+    if W.on_change then
+        W.on_change()
+    end
+end
+
+-----------------------------------
+-- small helpers
+-----------------------------------
+function W.ticks(key)
+    local set = {}
+    for n in tostring(W.cfg.ticks[key] or ''):gmatch('%d+') do
+        set[tonumber(n)] = true
+    end
+    return set
+end
+
+function W.set_tick(key, i, on)
+    local set = W.ticks(key)
+    set[i] = on or nil
+    local out = {}
+    for n in pairs(set) do
+        out[#out + 1] = n
+    end
+    table.sort(out)
+    W.cfg.ticks[key] = (#out > 0) and table.concat(out, ',') or nil
+    changed()
+end
+
+function W.pinned(key)
+    for i, k in ipairs(W.cfg.pins) do
+        if k == key then
+            return i
+        end
+    end
+    return nil
+end
+
+function W.toggle_pin(key)
+    local i = W.pinned(key)
+    if i then
+        table.remove(W.cfg.pins, i)
+    elseif #W.cfg.pins < 8 then
+        table.insert(W.cfg.pins, key)
+    end
+    changed()
+end
+
+-- the quest the arrow follows (nil: stop)
+function W.guide(key)
+    if key then
+        W.cfg.guide_key, W.cfg.guide_on = key, true
+    else
+        W.cfg.guide_key, W.cfg.guide_on = '', false
+    end
+    changed()
+end
+
+function W.select(key)
+    local e = db.by_key[key]
+    if e == nil then
+        return
+    end
+    W.cfg.selected = key
+    W.cfg.tab = e.kind == 'mission' and 'missions' or 'quests'
+    W.cfg['area_' .. W.cfg.tab] = e.area
+    W.open[1] = true
+    changed()
+end
+
+local function areas_for(tab)
+    local src = tab == 'missions' and db.MISSION_AREAS or db.QUEST_AREAS
+    local out = {}
+    for _, a in ipairs(src) do
+        if a.era or W.cfg.all_eras then
+            out[#out + 1] = a
+        end
+    end
+    return out
+end
+
+local function sub_line(e)
+    local parts = {}
+    if e.number then
+        parts[#parts + 1] = e.number
+    end
+    if e.npc and e.npc ~= '' then
+        parts[#parts + 1] = e.npc
+    end
+    if e.zone and e.zone ~= '' then
+        parts[#parts + 1] = e.zone
+    end
+    if e.level then
+        parts[#parts + 1] = 'Lv.' .. e.level
+    end
+    return table.concat(parts, '  -  ')
+end
+
+-- the entries the middle column shows, rebuilt only when something changed
+local function current_list()
+    local tab = W.cfg.tab
+    local key = table.concat({ tab, tostring(W.cfg['area_' .. tab]), W.cfg.filter, W.search[1], tostring(W.ctx.zone_name),
+        tostring(W.ctx.level), tostring(W.cfg.all_eras) }, '|')
+    if cache.version == state.version and cache.key == key then
+        return cache.list
+    end
+    local f = { text = W.search[1] }
+    if tab == 'missions' or tab == 'quests' then
+        f.kind = tab == 'missions' and 'mission' or 'quest'
+        if f.text == '' then
+            f.area = W.cfg['area_' .. tab]
+        end
+    elseif tab == 'here' then
+        f.kind = 'quest'
+        f.zone = W.ctx.zone_name or '?'
+    end
+    local list = db.list(f, W.ctx.level)
+    local out = {}
+    for _, e in ipairs(list) do
+        local s = db.status(e, W.ctx.level)
+        local area = db.area(e.kind, e.area)
+        local in_era = (area == nil) or area.era or W.cfg.all_eras
+        if in_era and (W.cfg.filter == 'all' or W.cfg.filter == s)
+                and (tab ~= 'overview' or f.text ~= '' or s == db.ACTIVE or W.pinned(e.key)) then
+            out[#out + 1] = { e = e, s = s, n = #out }
+        end
+    end
+    if tab ~= 'missions' then                                   -- missions stay in story order
+        table.sort(out, function(a, b)
+            if ORDER[a.s] ~= ORDER[b.s] then
+                return ORDER[a.s] < ORDER[b.s]
+            end
+            return a.n < b.n
+        end)
+    end
+    cache.version, cache.key, cache.list = state.version, key, out
+    return out
+end
+
+-----------------------------------
+-- header
+-----------------------------------
+local function header(dl, x, y, w)
+    S.emblem(dl, x + 26 + (S.inset or 0), y + 28, 11)
+    local p = S.font('title')
+    dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "CHRONICLE")
+    S.unfont(p)
+    local tx = x + 200
+    for _, t in ipairs(TABS) do
+        if S.tab('##chron_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 16, 100, 26) then
+            W.cfg.tab = t.key
+            W.search[1] = ''
+            changed()
+        end
+        tx = tx + 104
+    end
+    -- search
+    local sw = 210
+    imgui.SetCursorScreenPos({ x + w - sw - 54, y + 17 })
+    imgui.PushItemWidth(sw)
+    imgui.PushStyleColor(ImGuiCol_FrameBg, { 1, 1, 1, 0.06 })
+    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
+    imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 12, 4 })
+    if imgui.InputTextWithHint then
+        imgui.InputTextWithHint('##chron_search', 'Search quests, NPCs, rewards...', W.search, 64)
+    else
+        imgui.InputText('##chron_search', W.search, 64)
+    end
+    imgui.PopStyleVar(2)
+    imgui.PopStyleColor(1)
+    imgui.PopItemWidth()
+    -- close
+    local cx, cy = x + w - 30, y + 28
+    imgui.SetCursorScreenPos({ cx - 11, cy - 11 })
+    if imgui.InvisibleButton('##chron_close', { 22, 22 }) then
+        W.open[1] = false
+    end
+    local hot = imgui.IsItemHovered()
+    local c = S.col(hot and S.C.accent or S.C.dim)
+    dl:AddLine({ cx - 6, cy - 6 }, { cx + 6, cy + 6 }, c, 2)
+    dl:AddLine({ cx + 6, cy - 6 }, { cx - 6, cy + 6 }, c, 2)
+    dl:AddLine({ x + 14, y + 56 }, { x + w - 14, y + 56 }, S.col(S.C.line), 1)
+end
+
+-----------------------------------
+-- left column
+-----------------------------------
+local function area_row(dl, a, kind, selected)
+    local x, y = imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail()
+    local h = 52
+    local clicked = imgui.InvisibleButton('##chron_area_' .. kind .. a.key, { w, h })
+    local hot = imgui.IsItemHovered()
+    if selected then
+        dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_sel), 6)
+        dl:AddRectFilled({ x, y + 8 }, { x + 3, y + h - 8 }, S.col(S.C.accent), 2)
+    elseif hot then
+        dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_hot), 6)
+    end
+    local c = db.counts(kind, a.key, W.ctx.level)
+    dl:AddText({ x + 12, y + 7 }, S.col(selected and S.C.text or S.C.text), a.name)
+    local frac = c.total > 0 and c.done / c.total or 0
+    S.bar(dl, x + 12, y + 31, w - 80, 5, frac, S.C.done)
+    local ps = S.font('small')
+    dl:AddText({ x + w - 60, y + 25 }, S.col(S.C.dim), string.format('%d/%d', c.done, c.total))
+    if c.active > 0 then
+        local t = tostring(c.active)
+        local tw = imgui.CalcTextSize(t)
+        dl:AddRectFilled({ x + w - tw - 22, y + 6 }, { x + w - 8, y + 22 }, S.col(S.C.active, 0.25), 8)
+        dl:AddText({ x + w - tw - 15, y + 7 }, S.col(S.C.active), t)
+    end
+    S.unfont(ps)
+    return clicked
+end
+
+local function stat_card(dl, title, a, b, c)
+    local x, y = imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail()
+    local h = 64
+    imgui.Dummy({ w, h })
+    dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row), 6)
+    local ps = S.font('small')
+    dl:AddText({ x + 12, y + 8 }, S.col(S.C.dim), title)
+    S.unfont(ps)
+    local pb = S.font('title')
+    dl:AddText({ x + 12, y + 24 }, S.col(S.C.text), string.format('%d', a))
+    local nw = imgui.CalcTextSize(string.format('%d', a))
+    S.unfont(pb)
+    dl:AddText({ x + 18 + nw, y + 31 }, S.col(S.C.dim), string.format('of %d', b))
+    S.bar(dl, x + 12, y + h - 10, w - 24, 4, b > 0 and a / b or 0, c)
+    imgui.Dummy({ w, 6 })
+end
+
+local function left_column(dl)
+    local tab = W.cfg.tab
+    if tab == 'missions' or tab == 'quests' then
+        local kind = tab == 'missions' and 'mission' or 'quest'
+        local list = areas_for(tab)
+        if W.cfg['area_' .. tab] == nil and list[1] then
+            W.cfg['area_' .. tab] = list[1].key
+        end
+        for _, a in ipairs(list) do
+            if area_row(dl, a, kind, W.cfg['area_' .. tab] == a.key and W.search[1] == '') then
+                W.cfg['area_' .. tab] = a.key
+                W.search[1] = ''
+                changed()
+            end
+        end
+        imgui.Dummy({ 1, 8 })
+        imgui.SetCursorPosX(imgui.GetCursorPosX() + 8)
+        local all = { W.cfg.all_eras }
+        if imgui.Checkbox('Later expansions##chron_eras', all) then
+            W.cfg.all_eras = all[1]
+            changed()
+        end
+    else
+        local qd, qt, md, mt, act = 0, 0, 0, 0, 0
+        for _, a in ipairs(areas_for('quests')) do
+            local c = db.counts('quest', a.key, W.ctx.level)
+            qd, qt, act = qd + c.done, qt + c.total, act + c.active
+        end
+        for _, a in ipairs(areas_for('missions')) do
+            local c = db.counts('mission', a.key, W.ctx.level)
+            md, mt = md + c.done, mt + c.total
+        end
+        stat_card(dl, 'QUESTS COMPLETED', qd, qt, S.C.done)
+        stat_card(dl, 'MISSIONS COMPLETED', md, mt, S.C.accent)
+        stat_card(dl, 'QUESTS IN PROGRESS', act, math.max(act, 1), S.C.active)
+        local x, y = imgui.GetCursorScreenPos()
+        local ps = S.font('small')
+        local note = not state.loaded and 'Waiting for your quest log: change zones once.'
+            or (W.ctx.zone_name and ('You are in ' .. W.ctx.zone_name .. '.') or '')
+        for i, l in ipairs(S.wrap(note, imgui.GetContentRegionAvail() - 8)) do
+            dl:AddText({ x + 4, y + 4 + (i - 1) * 16 }, S.col(S.C.dim), l)
+        end
+        if not db.journal_found then
+            dl:AddText({ x + 4, y + 40 }, S.col(S.C.active), 'Journal data not found:')
+            dl:AddText({ x + 4, y + 56 }, S.col(S.C.dim), 'server names only.')
+        end
+        S.unfont(ps)
+    end
+end
+
+-----------------------------------
+-- middle column
+-----------------------------------
+local function filters(dl)
+    local x, y = imgui.GetCursorScreenPos()
+    local cx = x
+    local ps = S.font('small')
+    for _, f in ipairs(FILTERS) do
+        local tw = imgui.CalcTextSize(f.text)
+        local w = tw + 18
+        imgui.SetCursorScreenPos({ cx, y })
+        if imgui.InvisibleButton('##chron_f_' .. f.key, { w, 22 }) then
+            W.cfg.filter = f.key
+            changed()
+        end
+        local on = W.cfg.filter == f.key
+        local hot = imgui.IsItemHovered()
+        local c = (f.key == 'all') and S.C.accent or S.C[f.key]
+        dl:AddRectFilled({ cx, y }, { cx + w, y + 22 }, S.col(c, on and 0.30 or (hot and 0.14 or 0.05)), 11)
+        if on then
+            dl:AddRect({ cx, y }, { cx + w, y + 22 }, S.col(c, 0.9), 11, 0, 1)
+        end
+        dl:AddText({ cx + 9, y + 4 }, S.col(on and S.C.text or S.C.dim), f.text)
+        cx = cx + w + 5
+    end
+    S.unfont(ps)
+    imgui.SetCursorScreenPos({ x, y + 30 })
+end
+
+local function entry_row(dl, item)
+    local e, s = item.e, item.s
+    local x, y = imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail()
+    local h = 46
+    if imgui.InvisibleButton('##chron_e_' .. e.key, { w, h }) then
+        W.cfg.selected = e.key
+        changed()
+    end
+    local hot = imgui.IsItemHovered()
+    local sel = W.cfg.selected == e.key
+    if imgui.IsItemClicked(1) then                         -- right click: pin / unpin
+        W.toggle_pin(e.key)
+    end
+    if sel then
+        dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_sel), 6)
+    elseif hot then
+        dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_hot), 6)
+    end
+    S.dot(dl, x + 14, y + 16, s)
+    local name = S.fit(e.name, w - 60)
+    dl:AddText({ x + 28, y + 6 }, S.col(s == 'done' and S.C.dim or S.C.text), name)
+    local ps = S.font('small')
+    local sub = S.fit(sub_line(e), w - 40)
+    dl:AddText({ x + 28, y + 26 }, S.col(S.C.faint), sub)
+    S.unfont(ps)
+    if W.pinned(e.key) then
+        local px, py = x + w - 16, y + 15
+        dl:AddQuadFilled({ px, py - 6 }, { px + 5, py }, { px, py + 6 }, { px - 5, py }, S.col(S.C.accent))
+    end
+end
+
+local function middle_column(dl)
+    filters(dl)
+    local list = current_list()
+    imgui.BeginChild('##chron_list_scroll', { 0, 0 }, false)
+    local ldl = imgui.GetWindowDrawList()
+    if #list == 0 then
+        local x, y = imgui.GetCursorScreenPos()
+        local t = W.cfg.tab == 'overview' and 'Nothing in progress or pinned yet.' or 'Nothing here with this filter.'
+        ldl:AddText({ x + 8, y + 10 }, S.col(S.C.dim), t)
+        imgui.Dummy({ 10, 40 })
+    end
+    local clipper_ok = false
+    for _, item in ipairs(list) do
+        entry_row(ldl, item)
+        clipper_ok = true
+    end
+    imgui.EndChild()
+    return clipper_ok
+end
+
+-----------------------------------
+-- right column: the sheet
+-----------------------------------
+local function info_row(label, value)
+    if value == nil or value == '' then
+        return
+    end
+    imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
+    local ps = S.font('small')
+    imgui.Text(label)
+    S.unfont(ps)
+    imgui.PopStyleColor(1)
+    imgui.SameLine(110)
+    imgui.PushStyleColor(ImGuiCol_Text, S.C.text)
+    imgui.TextUnformatted(tostring(value))
+    imgui.PopStyleColor(1)
+end
+
+local function banner_for(e)
+    local area = db.area(e.kind, e.area)
+    if e.kind == 'quest' and e.zone then
+        local region = db.region_of(e.zone)
+        if region then
+            local name = ('r_' .. region:lower():gsub("[^%w]+", '_')):gsub('_+$', ''):gsub('_front$', '')
+            if S.tex(name) then
+                return name
+            end
+        end
+    end
+    return area and area.banner or 'q_other'
+end
+
+local function detail(dl)
+    local e = db.by_key[W.cfg.selected or '']
+    local x, y = imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail()
+    if e == nil then
+        local tab = W.cfg.tab
+        local a = (tab == 'missions' or tab == 'quests') and db.area(tab == 'missions' and 'mission' or 'quest', W.cfg['area_' .. tab])
+        S.banner(dl, a and a.banner or 'q_jeuno', x, y, x + w, y + 220, 8)
+        local p = S.font('big')
+        dl:AddText({ x + 20, y + 150 }, S.col(S.C.text), a and a.name or 'Your story so far')
+        S.unfont(p)
+        dl:AddText({ x + 22, y + 190 }, S.col(S.C.dim), 'Pick a quest or mission to read it.  Right-click one to pin it.')
+        imgui.Dummy({ w, 230 })
+        return
+    end
+
+    local s = db.status(e, W.ctx.level)
+    local bh = 180
+    S.banner(dl, banner_for(e), x, y, x + w, y + bh, 8)
+    local ps = S.font('small')
+    local area = db.area(e.kind, e.area)
+    local over = (area and area.name or '') .. (e.number and ('  -  ' .. e.number) or '')
+    dl:AddText({ x + 20, y + bh - 70 }, S.col(S.C.accent), over:upper())
+    S.unfont(ps)
+    local p = S.font('title')
+    local title = S.fit(e.name, w - 40)
+    dl:AddText({ x + 20, y + bh - 50 }, S.col(S.C.text), title)
+    S.unfont(p)
+    local px = x + 20
+    local py = y + bh - 18
+    px = px + S.pill(dl, px, py, S.STATUS_NAME[s], S.C[s], true) + 6
+    if e.repeatable then
+        px = px + S.pill(dl, px, py, 'Repeatable', S.C.accent2) + 6
+    end
+    if e.scripted == false then
+        px = px + S.pill(dl, px, py, 'Not on this server', S.C.locked) + 6
+    elseif e.src == 'server' then
+        px = px + S.pill(dl, px, py, 'Server data', S.C.faint) + 6
+    end
+    imgui.Dummy({ w, bh + 14 })
+
+    -- pin button
+    local bx, by = imgui.GetCursorScreenPos()
+    local pinned = W.pinned(e.key)
+    local pin_clicked, pw = S.button('##chron_pin', pinned and 'Unpin from tracker' or 'Pin to tracker', bx + 4, by, pinned and S.C.dim or S.C.accent)
+    if pin_clicked then
+        W.toggle_pin(e.key)
+    end
+    if s ~= 'done' then
+        local guiding = W.cfg.guide_on and W.cfg.guide_key == e.key
+        if S.button('##chron_guide', guiding and 'Stop guiding' or 'Guide me', bx + 14 + pw, by, guiding and S.C.dim or S.C.accent2) then
+            if guiding then W.guide(nil) else W.guide(e.key) end      -- (not "guiding and nil or key": that is always the key)
+        end
+    end
+    imgui.SetCursorScreenPos({ bx, by + 36 })
+
+    imgui.BeginChild('##chron_sheet', { 0, 0 }, false)
+    imgui.PushTextWrapPos(0)
+    if e.kind == 'mission' then
+        info_row('Type', e.mtype)
+        info_row('Rank', e.rank)
+        info_row('Reward', e.reward)
+    else
+        info_row('Starts with', e.npc)
+        info_row('Where', e.loc or e.zone)
+        info_row('Requires', (e.req ~= '' and e.req) or (e.level and ('Lv.' .. e.level)))
+        info_row('After', e.prereq)
+        info_row('You need', e.items)
+        info_row('Reward', e.reward)
+    end
+
+    local steps = e.steps or {}
+    if #steps > 0 then
+        imgui.Dummy({ 1, 10 })
+        local sx, sy = imgui.GetCursorScreenPos()
+        local sdl = imgui.GetWindowDrawList()
+        local pt = S.font('small')
+        sdl:AddText({ sx, sy }, S.col(S.C.accent), 'WALKTHROUGH')
+        S.unfont(pt)
+        imgui.Dummy({ 1, 20 })
+        local ticks = W.ticks(e.key)
+        local cur = db.current_step(e, W.cfg.ticks)
+        for i, step in ipairs(steps) do
+            local cx, cy = imgui.GetCursorScreenPos()
+            imgui.SetCursorScreenPos({ cx, cy + 2 })
+            if imgui.InvisibleButton('##chron_tick_' .. i, { 18, 18 }) then
+                W.set_tick(e.key, i, not ticks[i])
+            end
+            local hot = imgui.IsItemHovered()
+            local on = ticks[i]
+            local c = on and S.C.done or (i == cur and S.C.accent or S.C.dim)
+            sdl:AddRect({ cx, cy + 2 }, { cx + 16, cy + 18 }, S.col(c, hot and 1 or 0.8), 4, 0, 1.5)
+            if on then
+                sdl:AddLine({ cx + 3, cy + 10 }, { cx + 7, cy + 14 }, S.col(c), 2)
+                sdl:AddLine({ cx + 7, cy + 14 }, { cx + 13, cy + 6 }, S.col(c), 2)
+            end
+            imgui.SameLine(28)
+            imgui.SetCursorScreenPos({ cx + 28, cy })
+            imgui.PushStyleColor(ImGuiCol_Text, on and S.C.faint or (i == cur and S.C.text or S.C.dim))
+            imgui.TextUnformatted(step)
+            imgui.PopStyleColor(1)
+            imgui.Dummy({ 1, 4 })
+        end
+    elseif e.kind == 'mission' and db.next_with_steps(e) then
+        local nxt = db.next_with_steps(e)
+        imgui.Dummy({ 1, 10 })
+        imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
+        imgui.TextUnformatted('A chapter of the story with no steps of its own. The walkthrough goes on with:')
+        imgui.PopStyleColor(1)
+        imgui.Dummy({ 1, 4 })
+        local nx, ny = imgui.GetCursorScreenPos()
+        if S.button('##chron_next', nxt.name, nx, ny, S.C.accent2) then
+            W.select(nxt.key)
+        end
+    elseif e.src == 'server' then
+        imgui.Dummy({ 1, 10 })
+        imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
+        imgui.TextWrapped(e.scripted and 'No walkthrough for this one yet: the start NPC and zone come from the server\'s own quest script.'
+            or 'This quest is in the server\'s list but has no script: it may not be finished on this server.')
+        imgui.PopStyleColor(1)
+    end
+    imgui.PopTextWrapPos()
+    imgui.Dummy({ 1, 16 })
+    imgui.EndChild()
+end
+
+-----------------------------------
+-- the settings page
+-----------------------------------
+local OPTIONS = {
+    { 'On screen' },
+    { 'tracker_on', 'Tracker', 'Your pinned quests and missions, with the step you are on.' },
+    { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
+    { 'Guide' },
+    { 'guide_on', 'Quest arrow', 'Points to the next place of the quest you picked with "Guide me", or your top pinned one.' },
+    { 'guide_mark', 'Marker over the NPC', 'A name tag and a light where the arrow leads. Needs VanaCore.' },
+    { 'guide_line', 'Line on the ground', 'The way to walk, across zones too. Needs VanaCore and the server on this PC.' },
+    { 'Steps' },
+    { 'autotick', 'Tick steps by themselves', 'When you talk to the NPC a step names, or reach its zone.' },
+    { 'autotick_say', 'Say so in chat', 'A line in chat for each step ticked that way.' },
+}
+
+function settings_page()
+    local cfg = W.cfg
+    for _, o in ipairs(OPTIONS) do
+        if o[2] == nil then
+            imgui.Dummy({ 1, 6 })
+            local ps = S.font('small')
+            imgui.PushStyleColor(ImGuiCol_Text, S.C.accent)
+            imgui.TextUnformatted(o[1]:upper())
+            imgui.PopStyleColor(1)
+            S.unfont(ps)
+        else
+            local v = { cfg[o[1]] ~= false }
+            if imgui.Checkbox(o[2] .. '##chron_set_' .. o[1], v) then
+                cfg[o[1]] = v[1]
+                changed()
+            end
+            imgui.SameLine(260)
+            imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
+            imgui.TextUnformatted(o[3])
+            imgui.PopStyleColor(1)
+        end
+    end
+    imgui.Dummy({ 1, 10 })
+    local range = { cfg.alert_range or 25 }
+    imgui.PushItemWidth(240)
+    if imgui.SliderInt('Alert distance (yalms)##chron_range', range, 5, 50) then
+        cfg.alert_range = range[1]
+        changed()
+    end
+    imgui.PopItemWidth()
+    imgui.Dummy({ 1, 12 })
+    local x, y = imgui.GetCursorScreenPos()
+    local clicked, bw = S.button('##chron_places', 'Put the windows back', x, y, S.C.accent2)
+    if clicked then
+        W.reset_places()
+    end
+    if S.has_skin then
+        if S.button('##chron_look', cfg.look == 'classic' and 'Use the Mistglass look' or 'Use the classic look', x + bw + 10, y, S.C.accent2) then
+            cfg.look = cfg.look == 'classic' and 'mistglass' or 'classic'
+            changed()
+            W.look_changed = true
+        end
+        if W.look_changed then
+            imgui.SetCursorScreenPos({ x, y + 40 })
+            imgui.PushStyleColor(ImGuiCol_Text, S.C.active)
+            imgui.TextUnformatted('Type /addon reload chronicle to see it.')
+            imgui.PopStyleColor(1)
+        end
+    end
+end
+
+function W.reset_places()
+    for _, k in ipairs({ 'win_x', 'win_y', 'win_w', 'win_h', 'tracker_x', 'tracker_y', 'guide_x', 'guide_y' }) do
+        W.cfg[k] = nil
+    end
+    S.placed = {}
+    changed()
+end
+
+-----------------------------------
+-- the window
+-----------------------------------
+function W.draw()
+    if not W.open[1] then
+        return
+    end
+    local cfg = W.cfg
+    if not S.placed.main then                                  -- (fits a small screen too)
+        local d = imgui.GetIO().DisplaySize
+        local w = math.max(1000, math.min(cfg.win_w or 1080, (d.x or 1920) - 20))
+        local h = math.max(480, math.min(cfg.win_h or 660, (d.y or 1080) - 20))
+        imgui.SetNextWindowSize({ w, h }, ImGuiCond_Always)
+        S.place('main', cfg.win_x, cfg.win_y, w, h)
+    end
+    imgui.SetNextWindowSizeConstraints({ 1000, 480 }, { 2400, 1600 })
+    imgui.PushStyleColor(ImGuiCol_WindowBg, { 0, 0, 0, 0 })
+    imgui.PushStyleColor(ImGuiCol_Border, { 0, 0, 0, 0 })
+    imgui.PushStyleColor(ImGuiCol_ChildBg, { 0, 0, 0, 0 })
+    imgui.PushStyleColor(ImGuiCol_ScrollbarBg, { 0, 0, 0, 0 })
+    imgui.PushStyleColor(ImGuiCol_ScrollbarGrab, { 1, 1, 1, 0.12 })
+    imgui.PushStyleColor(ImGuiCol_CheckMark, S.C.accent)
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 })
+    imgui.PushStyleVar(ImGuiStyleVar_ScrollbarSize, 8)
+    local pushed = S.font('body')
+    local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_NoScrollbar,
+        ImGuiWindowFlags_NoScrollWithMouse)
+    if imgui.Begin('Chronicle##chronicle_main', W.open, flags) then
+        local x, y = imgui.GetWindowPos()
+        local w, h = imgui.GetWindowSize()
+        if math.abs(w - (cfg.win_w or 0)) > 2 or math.abs(h - (cfg.win_h or 0)) > 2 then
+            cfg.win_w, cfg.win_h = math.floor(w), math.floor(h)
+            W.size_changed = os.clock()
+        end
+        if math.abs(x - (cfg.win_x or -9)) > 1 or math.abs(y - (cfg.win_y or -9)) > 1 then
+            cfg.win_x, cfg.win_y = math.floor(x), math.floor(y)
+            W.size_changed = os.clock()
+        end
+        local dl = imgui.GetWindowDrawList()
+        S.glass(dl, x, y, x + w, y + h, 10)
+        if not S.skinned then dl:AddLine({ x + 24, y }, { x + 180, y }, S.col(S.C.accent), 2) end
+
+        header(dl, x, y, w)
+
+        local top = 70
+        local ch = h - top - 14
+        if cfg.tab == 'settings' then
+            imgui.SetCursorScreenPos({ x + 24, y + top })
+            imgui.BeginChild('##chron_settings', { w - 48, ch }, false)
+            settings_page()
+            imgui.EndChild()
+        else
+        local lw, mw = 236, 340
+        imgui.SetCursorScreenPos({ x + 14, y + top })
+        imgui.BeginChild('##chron_left', { lw, ch }, false)
+        left_column(imgui.GetWindowDrawList())
+        imgui.EndChild()
+
+        dl:AddLine({ x + 14 + lw + 8, y + top }, { x + 14 + lw + 8, y + top + ch }, S.col(S.C.line), 1)
+        imgui.SetCursorScreenPos({ x + 14 + lw + 16, y + top })
+        imgui.BeginChild('##chron_mid', { mw, ch }, false)
+        middle_column(imgui.GetWindowDrawList())
+        imgui.EndChild()
+
+        local rx = x + 14 + lw + 16 + mw + 8
+        dl:AddLine({ rx, y + top }, { rx, y + top + ch }, S.col(S.C.line), 1)
+        imgui.SetCursorScreenPos({ rx + 14, y + top })
+        imgui.BeginChild('##chron_right', { x + w - rx - 28, ch }, false)
+        detail(imgui.GetWindowDrawList())
+        imgui.EndChild()
+        end
+    end
+    imgui.End()
+    S.unfont(pushed)
+    imgui.PopStyleVar(2)
+    imgui.PopStyleColor(6)
+end
+
+return W
