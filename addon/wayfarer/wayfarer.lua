@@ -1,8 +1,8 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.2.0'
+addon.version = '1.3.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
-addon.link    = ''
+addon.link    = 'https://github.com/redhairss/wayfarer'
 
 --[[
 Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE)
@@ -50,6 +50,9 @@ local graph = require('core.graph')
 local plan = require('core.plan')
 local suggest = require('core.suggest')
 local unlocks = require('core.unlocks')
+local wallet = require('core.wallet')
+local stats = require('core.stats')
+local miles = require('core.miles')
 
 local defaults = T{
     tab = 'overview',
@@ -61,6 +64,7 @@ local defaults = T{
     tracker_on = true,
     look = 'mistglass',      -- or 'classic' (/way look)
     alerts_on = true,
+    alert_miles = true,      -- a card for each milestone (core/miles.lua)
     alert_range = 25,
     win_w = 1080,
     win_h = 660,
@@ -79,6 +83,10 @@ local defaults = T{
     fame = T{},              -- core/fame.lua
     jobs = 0,                -- the jobs open to you, one bit each (core/unlocks.lua)
     unlock_page = 'jobs',
+    wallet_on = false,       -- the CURRENCY and STATS tabs may ask the server (core/wallet.lua, core/stats.lua)
+    miles = T{},             -- the milestones passed, and the ones that got a card (core/miles.lua)
+    miles_log = T{},
+    best = T{},              -- your biggest hits: { hit, shot, ws, spell } (core/stats.lua)
     run_on = false,          -- following the run (core/plan.lua)
     kills = T{},             -- counts for the steps that ask to defeat something
     notes = T{},
@@ -119,6 +127,8 @@ local function use(s)
     bag.reset()
     plan.reset()
     suggest.reset()
+    wallet.reset()
+    stats.reset()
     S.placed = {}
     autotick.reset()
     state.reset()
@@ -186,6 +196,20 @@ local function read_game()
     end)
 end
 
+-- A "!" command for the server. It goes as the server's own packet for add-ons (0x1F0), which says nothing in the chat;
+-- typed = true says it with /say, for a server that did not answer the packet.
+local function tell_server(line, typed)
+    if not typed then
+        local bytes = {}
+        for i = 1, math.ceil((8 + #line + 1) / 4) * 4 do bytes[i] = 0 end
+        bytes[1], bytes[2], bytes[5] = 0xF0, 1 + (#bytes / 4) * 2, 1
+        for i = 1, #line do bytes[8 + i] = line:byte(i) end
+        local pm = AshitaCore:GetPacketManager()
+        if pcall(pm.AddOutgoingPacket, pm, 0x1F0, bytes) then return end
+    end
+    AshitaCore:GetChatManager():QueueCommand(1, '/say ' .. line)
+end
+
 ashita.events.register('load', 'wayfarer_load', function()
     S.addon_path = path_of_addon()
     use(settings.load(defaults))
@@ -197,6 +221,7 @@ ashita.events.register('load', 'wayfarer_load', function()
     read_data()
     db.fame = fame.check
     window.zone_name = zone_name
+    window.send = tell_server
     db.learn_zones(function(id)
         return AshitaCore:GetResourceManager():GetString('zones.names', id)
     end)
@@ -248,9 +273,31 @@ local function learn(id, data)
     end
 end
 
+-- who and what a battle packet names
+local names = {
+    target = function(id)
+        local n = AshitaCore:GetMemoryManager():GetEntity():GetName(id % 0x1000)
+        return type(n) == 'string' and n or nil
+    end,
+    ws = function(id) local a = AshitaCore:GetResourceManager():GetAbilityById(id); return a and a.Name[1] end,
+    spell = function(id) local a = AshitaCore:GetResourceManager():GetSpellById(id); return a and a.Name[1] end,
+}
+for k, fn in pairs(names) do names[k] = function(id) local ok, n = pcall(fn, id); return ok and n or nil end end
+
 ashita.events.register('packet_in', 'wayfarer_packet', function(e)
     local data = e.data_modified or e.data
-    if e.id == 0x056 then
+    if e.id == 0x017 and cfg then                -- the server's answers to us: read here, so no chat window ever gets them
+        local which, body = data:match('%z%[WF:([CS])%]([^%z]*)')
+        if which then
+            pcall((which == 'C' and wallet or stats).line, body)
+            e.blocked = true
+        end
+    elseif e.id == 0x028 and cfg then
+        local ok, new = pcall(stats.packet, cfg.best, data, AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0), names)
+        if ok and new then
+            save_soon()
+        end
+    elseif e.id == 0x056 then
         state.on_packet(data)
     elseif cfg and (e.id == 0x029 or e.id == 0x032 or e.id == 0x033 or e.id == 0x034 or e.id == 0x052) then
         pcall(autotick.packet, window, e.id, data, say)
@@ -270,6 +317,20 @@ ashita.events.register('text_in', 'wayfarer_text', function(e)
         return
     end
     local msg = e.message_modified or e.message
+    if msg and (msg:find('[WF:C]', 1, true) or msg:find('!wallet', 1, true)) then
+        local ok, ours = pcall(wallet.text_in, msg)
+        if ok and ours then
+            e.blocked = true
+        end
+        return
+    end
+    if msg and (msg:find('[WF:S]', 1, true) or msg:find('!lifestats', 1, true)) then
+        local ok, ours = pcall(stats.text_in, msg)
+        if ok and ours then
+            e.blocked = true
+        end
+        return
+    end
     if msg == nil or not msg:find('[Camp]', 1, true) then
         return
     end
@@ -381,6 +442,14 @@ local PARTS = {
     { 'step ticking', function() autotick.update(window, zone_name, say) end },
     { 'arrow', function() arrow.draw(window, zone_name) end },
     { 'alerts', function() alerts.update(window); alerts.draw(window) end },
+    { 'milestones', function()
+        if state.loaded and cfg.alert_miles ~= false then stats.background(cfg, tell_server) end
+        if not stats.fresh then return end
+        stats.fresh = false
+        local new, first = miles.check(cfg)
+        if #new > 0 then alerts.milestone(window, new) end
+        if #new > 0 or first then save_soon() end
+    end },
 }
 
 ashita.events.register('d3d_present', 'wayfarer_present', function()

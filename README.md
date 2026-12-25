@@ -10,6 +10,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 - **Run**: puts the stops of all your pinned quests in one short trip and lists the items to bring. Follow it with the arrow.
 - **Unlocks**: jobs, level limits, travel, bags, avatars and artifact armor, and what's left for each. Kept per character.
 - **Progress**: how far you are with each city and expansion, your fame, and what you finished lately.
+- **Currency and Stats**: your coins, marks and points, and your character in numbers with milestone cards. These two tabs need extra files on the server that aren't released yet (see Known limits).
 - **Notes**: write your own on any quest. Search finds them too, and can look only in rewards or needed items.
 - **Alerts** when a quest you can take is near, or one in progress belongs to this zone.
 
@@ -21,7 +22,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Unzip `wayfarer-1.2.0.zip` into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
+Download `wayfarer-1.3.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -46,6 +47,7 @@ Most of these are on the SETTINGS tab as well.
 
 ## Known limits
 
+- The CURRENCY and STATS tabs (and the milestone cards) only work on a server that has the `!wallet` and `!lifestats` commands. A standard XI Forever Offline server doesn't, and those server files aren't released yet. Without them the tabs say that the server did not answer. Everything else works.
 - Wayfarer learns which Home Points and Survival Guides you have when you use one: use one of each once.
 - The game never says your fame. Talk to a town's fame checker (the PROGRESS tab names them) and Wayfarer knows it from then on. Until then a quest can say "Available" too early.
 - Door puzzles and lifts aren't on the walking map. There the arrow points straight at the exit and there's no line.

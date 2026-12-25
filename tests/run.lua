@@ -36,6 +36,7 @@ local ent = { GetRawEntity = function(_, i) return G.ents[i] end, GetClaimStatus
 AshitaCore = {
     GetInstallPath = function() return '/none/' end,
     GetChatManager = function() return { QueueCommand = function(_, _, c) cmds[#cmds + 1] = c end } end,
+    GetPacketManager = function() return { AddOutgoingPacket = function(_, id, b) assert(id == 0x1F0 and #b % 4 == 0 and b[1] == 0xF0 and b[2] == 1 + #b / 4 * 2 and b[5] == 1); local s = ''; for i = 9, #b do if b[i] ~= 0 then s = s .. string.char(b[i]) end end cmds[#cmds + 1] = 'quiet ' .. s end } end,
     GetResourceManager = function() return { GetItemById = function(_, id) local n = gamenames.items[id]; return n and { Name = { n }, LogNameSingular = { gamenames.long[id] } } or nil end,
         GetString = function(_, t, id) if t == 'keyitems.names' then return gamenames.keys[id] end return zones[id] or '' end } end,
     GetMemoryManager = function() return {
@@ -101,8 +102,12 @@ function I.Begin(id, _, _)
     return true
 end
 function I.End() depth.win = depth.win - 1 end
-function I.BeginChild(_, s) depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s }; wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
-function I.EndChild() depth.child = depth.child - 1; local t = table.remove(st); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
+local function clip() for i = #st, 1, -1 do local t = st[i]; if t[6][1] > 0 and t[6][2] > 0 then return out('CLIP', t[1], t[2], t[1] + t[6][1], t[2] + t[6][2]) end end out('CLIP') end
+SCROLL, more = {}, {}          -- how far a child is scrolled, and how far it can be (by its name)
+function I.GetScrollY() return SCROLL[st[#st][7]] or 0 end
+function I.GetScrollMaxY() local t = st[#st]; local m = math.max(0, cy + I.GetScrollY() - t[2] - t[6][2]); more[t[7]] = m; return m end
+function I.BeginChild(id, s) depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id }; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
+function I.EndChild() depth.child = depth.child - 1; local t = table.remove(st); clip(); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
 function I.GetWindowPos() return wx, wy end
 function I.GetWindowSize() return ww, wh end
 function I.GetWindowDrawList() return dl end
@@ -192,7 +197,7 @@ local bl = {} for k in pairs(bad) do bl[#bl + 1] = k end table.sort(bl)
 realprint('zones not known by the game\'s names: ' .. #bl .. '  ' .. table.concat(bl, ' | '):sub(1, 700))
 -- every tab, every entry
 cmd('/way'); ok(win.open[1], '/way opens')
-for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'unlocks', 'progress', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
+for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
 cfg.all_eras = true
 for _, e in ipairs(db.entries) do win.select(e.key); if #e.name > 30 or e.id == nil or (_ % 9 == 0) then frame() end end
 for _, e in ipairs(db.entries) do if e.steps and _ % 5 == 0 then cfg.guide_key, cfg.guide_on = e.key, true; frame() end end
@@ -316,6 +321,14 @@ handlers.packet_in({ id = 0x1B, data = string.rep('\0', 12) .. le(1 + 126 + 128)
 ok(unl('jobs', 'Dancer') == nil, 'later jobs are left out'); for _, k in ipairs({ 'limits', 'travel', 'avatars', 'af' }) do local _, p = unl(k, '-'); ok(p and p.total > 0, k .. ' has ' .. tostring(p and p.total)); cfg.unlock_page, cfg.tab = k, 'unlocks'; frame() end
 for _, p in ipairs(unlocks.PAGES) do for _, x in ipairs(p.items) do for _, q in ipairs(x[2]) do if jmode == 'journal' then ok(unlocks.quest(q), 'known: ' .. q) end end end end
 for _, a in ipairs(unlocks.AF) do for i = 3, #a do if jmode == 'journal' then ok(unlocks.quest(a[i]), 'known: ' .. a[i]) end end end
+-- artifact armor bought with Battle Marks: the server marks those quests done, the weapon's stays open
+do
+    local function row(job) local _, p = unl('af', '-'); for _, r in ipairs(p.rows) do if r.job == job then return r, p end end end
+    local r, p = row(7); local before = p.done; ok(r.done == 0 and not row(19) and not row(20), 'nothing done yet, later jobs left out')
+    log(0x90, { 91, 92 }); log(0xA8, { 50 }); frame(); r, p = row(7)
+    ok(r.done == 3 and p.done == before + 3, 'Paladin armor quests: ' .. r.done); ok(r.quests[1].s ~= 'done' and r.quests[1].e.name == 'Sharpening the Sword', 'the sword is still to do')
+    cfg.all_eras = true; frame(); ok(#row(19).quests == 3 and #row(20).quests == 3, 'Dancer and Scholar with every era on'); cfg.all_eras = false; log(0x90, {}); log(0xA8, {}); frame()
+end
 -- notes
 win.select('q:sandoria:2'); frame(); TYPE = { '##way_note', 'bring the 100% good "one"' }; frame(); ok(cfg.notes['q:sandoria:2'] == 'bring the 100% good "one"', 'a note is kept')
 cfg.pins = { 'q:sandoria:2' }; frame(); ok(has('Note: bring'), 'and shown in the tracker'); win.search[1] = '100% good'; cfg.pins = {}; win.select('q:bastok:2'); frame(); ok(ids['##way_e_q:sandoria:2'], 'and found by the search'); win.search[1] = ''
@@ -327,6 +340,64 @@ frame('##way_tab_settings'); frame('Tracker##way_set_tracker_on'); ok(cfg.tracke
 -- key
 cmds = {}; cmd('/way key !k'); ok(cmds[1] == '/unbind ^j' and cmds[2] == '/bind !k /way', 'key changed'); cmd('/way key off'); ok(cfg.key == '', 'key off'); cmd('/way key ^j')
 cmd('/way key "x;/quit"'); ok(cfg.key == '^j', 'a bad key is refused')
+-- currencies
+do
+    local wa = require('core.wallet'); local function hear(t) local e = { message = t }; handlers.text_in(e); return e.blocked end
+    cfg.alert_miles = false      -- (the milestones ask for themselves: tested below)
+    local n0 = #cmds; cfg.tab, win.search[1] = 'currency', ''; for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and ids['##way_wallet'], 'asks nothing before the button')
+    frame('##way_wallet'); frame(); ok(cfg.wallet_on and cmds[#cmds] == 'quiet !wallet' and #cmds == n0 + 1, 'then once, not in the chat'); ok(has('Asking the server'), 'asking')
+    ok(hear('\30\1[WF:C]bm:1260,rm:14,bronze:0,shell:0,byne:20,gil:1234567\30\1') and hear('[WF:C]cp:205402,fire:67') and hear('[WF:C]end'), 'hidden'); frame()
+    ok(has('Battle Marks') and has('1,260') and has('Relic Marks') and has('1,234,567') and has('Bronzepieces') and has('205,402') and not has('Zeni'), 'shown')
+    ok(not hear('Tovan : [WF:C]bm:1') and not hear('look at my !wallet now'), 'talk is left alone')
+    n0 = #cmds; for _ = 1, 40 do frame(nil, 0.1) end; ok(#cmds == n0, 'not asked again at once'); for _ = 1, 110 do frame(nil, 0.1) end; ok(#cmds == n0 + 1, 'again after a while')
+    hear('[WF:C]bm:1290,rm:14,bronze:0,shell:0,byne:20,bag_byne:100,gil:1234000'); hear('[WF:C]end'); frame(); ok(has('+30') and has('-567') and has('+100') and has('and 100 in your bag'), 'what was earned')
+    cfg.tab = 'quests'; n0 = #cmds; for _ = 1, 150 do frame(nil, 0.2) end; ok(#cmds == n0, 'quiet on another tab'); cfg.tab = 'currency'
+    wa.reset(); n0 = #cmds; for _ = 1, 200 do frame(nil, 0.2) end; ok(#cmds == n0 + 3 and cmds[#cmds] == '/say !wallet' and has('did not answer'), 'three tries on a server without it, the last one typed'); frame('##way_wallet_again'); frame(); ok(#cmds == n0 + 4, 'ask again')
+    wa.reset(); cfg.wallet_on = false; cfg.tab = 'overview'; cfg.alert_miles = true
+end
+-- answers come as chat packets: read and stopped there, so another add-on's chat window never has them
+local function chat17(who, text) local e = { id = 0x17, data = '\23\60\0\0\29\0\0\0' .. who .. ('\0'):rep(15 - #who) .. text .. '\0\0' }; handlers.packet_in(e); return e.blocked end
+local function swing(actor, kind, id, list)          -- a battle packet, bit by bit
+    local bits = {}; local function put(v, n) for _ = 1, n do bits[#bits + 1] = v % 2; v = math.floor(v / 2) end end
+    put(0, 40); put(actor, 32); put(#list, 6); put(0, 4); put(kind, 4); put(id, 32); put(0, 32)
+    for _, r in ipairs(list) do put(r[1], 32); put(1, 4); put(0, 27); put(r[2], 17); put(r[3], 10); put(0, 31); put(r[4] and 1 or 0, 1); if r[4] then put(0, 37) end put(0, 1) end
+    local s = {}; for i = 1, #bits, 8 do local v = 0; for j = 0, 7 do v = v + (bits[i + j] or 0) * 2 ^ j end s[#s + 1] = string.char(v) end
+    handlers.packet_in({ id = 0x28, data = table.concat(s) .. ('\0'):rep(8) })
+end
+function STATS()
+    chat17('', '[WF:S]play:447300,s_play:5400,born:1764800000,since:1766700000,kills:4182,s_kills:82,battles:3911,s_battles:77,ko:61,ws:2240,s_ws:51')
+    chat17('', '[WF:S]ja:5120,spells:9034,items:412,dist:1204400,s_dist:8200,npcs:2210,mh:188,parties:34,nms:14,s_nms:3,bfwins:4,dyna:1,s_dyna:1')
+    chat17('', '[WF:S]bm:640,s_bm:75,rm:14,brruns:3,brclears:1,brfast:1184,job7:21600,job5:4100,job3:900')
+    chat17('', '[WF:S]boss=2=Duke Malvorath'); chat17('', '[WF:S]boss=3=Widowglass'); chat17('', '[WF:S]end')
+    for _, m in ipairs({ '6=104=Leaping_Lizzy', '4=103=Valkurm_Emperor', "2=120=Roc", '2=5=Serket' }) do chat17('', '[WF:S]nm=' .. m) end chat17('', '[WF:S]nmend')
+end
+do
+    local st = require('core.stats'); local wa = require('core.wallet'); cfg.tab, win.search[1], cfg.wallet_on = 'stats', '', false; st.reset(); local n0 = #cmds
+    for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and ids['##way_stats'], 'stats: asks nothing before the button'); frame('##way_stats'); frame(); ok(cmds[#cmds] == 'quiet !lifestats' and #cmds == n0 + 1, 'stats: asked once')
+    ok(chat17('', '[WF:S]kills:1') and chat17('', '[WF:C]bm:5') and not chat17('Tovan', 'hello [WF:S]kills:9') and not chat17('Tovan', 'hi'), 'our packets are stopped, talk is not'); ok(wa.coming.bm == 5, 'the wallet reads them too'); wa.reset(); st.reset(); frame()
+    n0 = #cmds; STATS(); ok(cmds[#cmds] == 'quiet !lifestats nm' and #cmds == n0 + 1, 'the monsters are asked for'); frame()
+    ok(has('5d 4h') and has('+1h 30m') and has('4,182') and has('+82') and has('Paladin') and has('6h 0m') and has('19:44') and has('Duke Malvorath') and has('Leaping Lizzy') and has('Valkurm Emperor'), 'stats are shown')
+    n0 = #cmds; STATS(); ok(#cmds == n0, 'and not again while nothing changed')
+    cfg.best = {}; swing(4242, 1, 0, { { 0x1001005, 88, 1 } }); swing(4242, 1, 0, { { 0x1001005, 70, 1 } }); swing(4242, 1, 0, { { 0x1001005, 176, 67, true } }); swing(4242, 1, 0, { { 0x1001005, 900, 15 } }); swing(77, 1, 0, { { 0x1001005, 999, 1 } }); swing(4242, 3, 42, { { 0x1001005, 1204, 185 }, { 0x1001006, 1300, 264 } }); swing(4242, 4, 30, { { 4242, 500, 2 } })
+    ok(cfg.best.hit.n == 176 and cfg.best.ws.n == 1300 and not cfg.best.spell and not cfg.best.shot, 'your own biggest hits only'); handlers.packet_in({ id = 0x28, data = ('\0'):rep(9) }); frame(); ok(has('1,300') and has('176'), 'and shown')
+    local e = { message = '[WF:S]kills:5' }; handlers.text_in(e); ok(e.blocked, 'as text too'); e = { message = 'Redhairss : !lifestats nm' }; frame(); handlers.text_in(e); ok(e.blocked, 'and our own words')
+    st.reset(); n0 = #cmds; for _ = 1, 200 do frame(nil, 0.2) end; ok(#cmds == n0 + 3 and cmds[#cmds] == '/say !lifestats' and has('did not answer'), 'stats: a server without it'); st.reset(); cfg.best, cfg.wallet_on, cfg.tab = {}, false, 'overview'
+    ok(more['##way_stats_1'] and more['##way_stats_1'] >= 0, 'each column scrolls by itself')
+    -- milestones: looked for quietly with the tab closed; what was passed before is only noted
+    local al, mi = require('ui.alerts'), require('core.miles'); local function send(s) for _, t in ipairs(s) do chat17('', '[WF:S]' .. t) end chat17('', '[WF:S]end') end
+    cfg.miles, cfg.miles_log, cfg.alerts_on = {}, {}, true; frame(nil, 30); n0 = #cmds; for _ = 1, 60 do frame(nil, 1) end; ok(#cmds == n0, 'nothing is asked before the button was ever pressed')
+    cfg.wallet_on = true; for _ = 1, 400 do frame(nil, 1) end; ok(#cmds == n0 + 5, 'five quiet tries, asked ' .. (#cmds - n0)); for i = n0 + 1, #cmds do ok(cmds[i] == 'quiet !lifestats', 'never typed') end
+    st.reset(); frame(nil, 31); n0 = #cmds; send({ 'kills:4998,nms:0,play:447300,job7:35990,brclears:0', 'boss=2=Widowglass' }); frame(nil, 1)
+    ok(al.count() == 0 and #cfg.miles_log == 0 and cfg.miles.kills == 2500 and cfg.miles.play == 100 and cfg.miles.nms == 0, 'the first look gives no cards')
+    for _ = 1, 29 do frame(nil, 1) end; ok(#cmds <= n0 + 1, 'about twice a minute')
+    send({ 'kills:4999,nms:0,play:447330,job7:35995,brclears:0', 'boss=3=Widowglass' }); frame(nil, 1); ok(al.count() == 0, 'nothing new, no card')
+    send({ 'kills:5001,nms:1,play:447360,job7:36010,brclears:1', 'boss=3=Widowglass', 'boss=1=Duke Malvorath' }); frame(nil, 1); frame(nil, 1)
+    local n, name, items = al.count(); ok(n == 1 and name == 'MILESTONES' and items == 5, 'one card for all: ' .. tostring(items)); ok(has('5,000 monsters defeated') and has('First notorious monster defeated') and has('First Boss Rush clear') and has('and 1 more'), 'its words')
+    cfg.tab, win.open[1] = 'quests', false; frame('##way_al_1_1'); frame(); ok(cfg.tab == 'stats' and win.open[1], 'a click opens the tab'); frame(); ok(has('Next milestones') or has('NEXT MILESTONES'), 'the next ones are on the page'); ok(#mi.ahead(3) == 3 and mi.ahead(3)[1].have < mi.ahead(3)[1].need, 'ahead'); ok(cfg.miles_log[#cfg.miles_log]:find('First win over Duke Malvorath|', 1, true), 'kept')
+    cfg.tab = 'quests'; for _ = 1, 12 do frame(nil, 1) end; send({ 'kills:5001,nms:1,play:447360,job7:36010,brclears:1', 'boss=1=Duke Malvorath' }); frame(nil, 1); ok(al.count() == 0, 'each only once')
+    cfg.alert_miles = false; n0 = #cmds; for _ = 1, 100 do frame(nil, 1) end; ok(#cmds == n0, 'switched off: nothing is asked'); send({ 'kills:10001' }); frame(nil, 1); ok(al.count() == 0, 'and no card'); cfg.alert_miles = true
+    st.reset(); cfg.miles, cfg.miles_log, cfg.wallet_on, cfg.tab, win.open[1] = {}, {}, false, 'overview', true; frame()
+end
 -- small screen
 win.guide(key); cfg.pins = { key }; D = { x = 1024, y = 768 }; cmd('/way places'); frame()
 for id, w in pairs(winpos) do if id:find('Wayfarer') then ok(w.pos[1] >= 0 and w.pos[2] >= 0 and w.pos[1] + w.size[1] <= 1024 and w.pos[2] < 768, id .. ' is on a small screen') end end
@@ -356,6 +427,13 @@ if drawf then
         for _, k in ipairs({ 3, 7, 9 }) do cfg.history[#cfg.history + 1] = 'q:sandoria:' .. k .. '|' .. (os.time() - k * 4000) end
         cfg.fame = { sandoria = '3|0|0|1', bastok = '2|0|60|1' }
         CLOCK = CLOCK + 10; for i = 1, 150 do frame() end
+    elseif SCENE == 'currency' then cfg.tab, cfg.wallet_on, win.search[1] = 'currency', true, ''; frame()
+        local function hear(t) handlers.text_in({ message = '[WF:C]' .. t }) end
+        hear('bm:1200,rm:9,bronze:180,shell:0,byne:640,gil:1840220,cp:205402,is:9202,bseal:41,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('end')
+        hear('bm:1260,rm:14,bronze:212,shell:0,byne:640,bag_byne:100,gil:1843300,cp:205902,is:9202,valor:393,bseal:43,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('end')
+    elseif SCENE == 'stats' then SCROLL['##way_stats_1'] = tonumber(os.getenv('SCROLLED') or 0); cfg.tab, cfg.wallet_on, win.search[1] = 'stats', true, ''; frame(); STATS()
+        cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
+        cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else win.select('q:sandoria:2'); cfg.area_quests = 'sandoria' end
     draw_on = true; frame(); drawf:close()
 end

@@ -1,6 +1,7 @@
 --[[
 Wayfarer - ui/pages.lua
-The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), UNLOCKS and PROGRESS.
+The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), UNLOCKS, PROGRESS,
+CURRENCY and STATS.
 ]]
 local imgui = require('imgui')
 local S = require('core.style')
@@ -11,6 +12,9 @@ local needs = require('core.needs')
 local plan = require('core.plan')
 local fame = require('core.fame')
 local unlocks = require('core.unlocks')
+local wallet = require('core.wallet')
+local stats = require('core.stats')
+local miles = require('core.miles')
 
 local P = {}
 
@@ -217,7 +221,8 @@ function P.unlock_pages(win)
     local af = { key = 'af', name = 'Artifact armor', rows = {}, done = 0, total = 0 }
     for _, a in ipairs(unlocks.AF) do
         local r = { name = a[1], job = a[2], quests = {}, done = 0, has = a[2] <= 6 or unlocks.has_job(a[2]) }
-        for i = 3, #a do
+        local show = not a.later or cfg.all_eras or r.has
+        for i = 3, show and #a or 0 do
             local e = unlocks.quest(a[i])
             if e then
                 local s = db.status(e, ctx.level)
@@ -226,7 +231,7 @@ function P.unlock_pages(win)
                 if s == db.DONE then r.done, af.done = r.done + 1, af.done + 1 end
             end
         end
-        af.rows[#af.rows + 1] = r
+        if show then af.rows[#af.rows + 1] = r end
     end
     table.sort(af.rows, function(a, b)                         -- your job, then the jobs you have
         local x = (a.job == ctx.job and 0) or (a.has and 1 or 2)
@@ -381,6 +386,237 @@ function P.progress(win, w, h)
     end
     if not any then wrapped(S.C.faint, 'What you finish from now on shows here.') end
     imgui.EndChild()
+end
+
+-----------------------------------
+-- CURRENCY
+-----------------------------------
+function P.currency(win, w, h)
+    local cfg = win.cfg
+    local x, y = imgui.GetCursorScreenPos()
+    if not cfg.wallet_on then
+        text(S.C.text, 'See everything you have earned in one place: marks, Dynamis coins, gil, points, seals and crystals.')
+        wrapped(S.C.dim, 'The game does not tell all of this, so Wayfarer has to ask the server while this tab is open. It works on an XI: Forever Offline server that has the !wallet command.')
+        local _, by = imgui.GetCursorScreenPos()
+        if S.button('##way_wallet', 'Show my currencies', x, by + 8, S.C.accent) then
+            cfg.wallet_on = true
+            wallet.reset()
+            win.changed()
+        end
+        return
+    end
+    wallet.look(cfg, win.send)
+    if wallet.have == nil then
+        if wallet.none() then
+            text(S.C.text, 'This server did not answer.')
+            wrapped(S.C.dim, 'This tab needs an XI: Forever Offline server that has the !wallet command.')
+            local _, by = imgui.GetCursorScreenPos()
+            if S.button('##way_wallet_again', 'Ask again', x, by + 8, S.C.accent) then wallet.reset() end
+        else
+            text(S.C.dim, 'Asking the server...')
+        end
+        return
+    end
+    -- three columns, each next group in the shortest one
+    local cw = math.floor((w - 40) / 3)
+    local cols = { {}, {}, {} }
+    local high = { 0, 0, 0 }
+    for i, g in ipairs(wallet.rows()) do
+        local c = i <= 3 and i or 1
+        if i > 3 then for k = 2, 3 do if high[k] < high[c] then c = k end end end
+        cols[c][#cols[c] + 1] = g
+        high[c] = high[c] + 34
+        for _, r in ipairs(g.rows) do high[c] = high[c] + ((r.note or r.bag > 0) and 46 or 28) end
+    end
+    local dl = imgui.GetWindowDrawList()
+    for c = 1, 3 do
+        local px = x + (c - 1) * (cw + 20)
+        if c > 1 then dl:AddLine({ px - 10, y }, { px - 10, y + h }, S.col(S.C.line), 1) end
+        imgui.SetCursorScreenPos({ px, y })
+        imgui.BeginChild('##way_cur_' .. c, { cw, h }, false)
+        local d = imgui.GetWindowDrawList()
+        for _, g in ipairs(cols[c]) do
+            title(g[1])
+            for _, r in ipairs(g.rows) do
+                local rx, ry = imgui.GetCursorScreenPos()
+                local amount = wallet.comma(r.n)
+                local p = S.font('body')
+                local aw = imgui.CalcTextSize(amount)
+                S.unfont(p)
+                put(d, rx + 4, ry + 2, r.n + r.bag > 0 and S.C.text or S.C.faint, r.name)
+                put(d, rx + cw - 14 - aw, ry + 2, r.n + r.bag > 0 and S.C.gold or S.C.faint, amount)
+                if r.gained ~= 0 then
+                    local s = (r.gained > 0 and '+' or '') .. wallet.comma(r.gained)
+                    local p2 = S.font('small')
+                    local sw = imgui.CalcTextSize(s)
+                    S.unfont(p2)
+                    put(d, rx + cw - 24 - aw - sw, ry + 4, r.gained > 0 and S.C.done or S.C.dim, s, 'small')
+                end
+                local under = r.bag > 0 and ('and ' .. wallet.comma(r.bag) .. ' in your bag') or r.note
+                if under then put(d, rx + 4, ry + 21, S.C.dim, fit(under, cw - 20, 'small'), 'small') end
+                imgui.Dummy({ 1, under and 40 or 22 })
+            end
+            imgui.Dummy({ 1, 8 })
+        end
+        if c == 1 then wrapped(S.C.faint, 'Green: earned since you first opened this tab after starting the game.') end
+        imgui.EndChild()
+    end
+end
+
+-----------------------------------
+-- STATS
+-----------------------------------
+local function width(s, font)
+    local p = S.font(font or 'body')
+    local n = imgui.CalcTextSize(s)
+    S.unfont(p)
+    return n
+end
+
+-- a name, its number at the right, and what this session added in green before it
+local function number_row(d, cw, name, n, gained, star)
+    local x, y = imgui.GetCursorScreenPos()
+    local amount = type(n) == 'string' and n or wallet.comma(n)
+    local some = type(n) == 'string' or n > 0
+    local aw = width(amount)
+    put(d, x + 4, y + 2, some and S.C.text or S.C.faint, name)
+    if star then put(d, x + 8 + width(name), y + 1, S.C.faint, '*', 'small') end
+    put(d, x + cw - 14 - aw, y + 2, some and S.C.gold or S.C.faint, amount)
+    if (gained or 0) > 0 then
+        local s = '+' .. wallet.comma(gained)
+        put(d, x + cw - 24 - aw - width(s, 'small'), y + 4, S.C.done, s, 'small')
+    end
+    imgui.Dummy({ 1, 22 })
+end
+
+function P.stats(win, w, h)
+    local cfg = win.cfg
+    local x, y = imgui.GetCursorScreenPos()
+    if not cfg.wallet_on then
+        text(S.C.text, 'Your character in numbers: play time, monsters defeated, notorious monsters, Boss Rush, biggest hits and more.')
+        wrapped(S.C.dim, 'Wayfarer has to ask the server for most of this while this tab is open. It works on an XI: Forever Offline server that has the !lifestats command.')
+        local _, by = imgui.GetCursorScreenPos()
+        if S.button('##way_stats', 'Show my stats', x, by + 8, S.C.accent) then
+            cfg.wallet_on = true
+            stats.reset()
+            win.changed()
+        end
+        return
+    end
+    stats.look(cfg, win.send)
+    local v = stats.have
+    if v == nil then
+        if stats.none() then
+            text(S.C.text, 'This server did not answer.')
+            wrapped(S.C.dim, 'This tab needs an XI: Forever Offline server that has the !lifestats command.')
+            local _, by = imgui.GetCursorScreenPos()
+            if S.button('##way_stats_again', 'Ask again', x, by + 8, S.C.accent) then stats.reset() end
+        else
+            text(S.C.dim, 'Asking the server...')
+        end
+        return
+    end
+    local cw = math.floor((w - 40) / 3)
+    local dl = imgui.GetWindowDrawList()
+    local function column(c, draw)
+        local px = x + (c - 1) * (cw + 20)
+        if c > 1 then dl:AddLine({ px - 10, y }, { px - 10, y + h }, S.col(S.C.line), 1) end
+        imgui.SetCursorScreenPos({ px, y })
+        imgui.PushStyleColor(ImGuiCol_ScrollbarGrab, { S.C.gold[1], S.C.gold[2], S.C.gold[3], 0.45 })
+        imgui.BeginChild('##way_stats_' .. c, { cw, h }, false)
+        local d = imgui.GetWindowDrawList()
+        draw(d)
+        if imgui.GetScrollMaxY() - imgui.GetScrollY() > 6 then      -- (an arrow at the bottom while there is more below)
+            local mx, my = px + cw / 2, y + h - 5
+            d:AddTriangleFilled({ mx - 8, my - 7 }, { mx + 8, my - 7 }, { mx, my + 1 }, S.col(S.C.gold))
+        end
+        imgui.EndChild()
+        imgui.PopStyleColor(1)
+    end
+    local function group(d, name, list)
+        title(name)
+        for _, r in ipairs(list) do number_row(d, cw, r[2], v[r[1]] or 0, v['s_' .. r[1]], r.new) end
+        imgui.Dummy({ 1, 8 })
+    end
+
+    column(1, function(d)
+        title('Time played')
+        local px, py = imgui.GetCursorScreenPos()
+        put(d, px + 4, py + 2, S.C.text, stats.time(v.play or 0), 'big')
+        if (v.s_play or 0) >= 60 then
+            local s = '+' .. stats.time(v.s_play)
+            put(d, px + cw - 14 - width(s, 'small'), py + 14, S.C.done, s, 'small')
+        end
+        put(d, px + 4, py + 40, S.C.dim, (v.born or 0) > 0 and ('Adventuring since ' .. os.date('%B %d, %Y', v.born):gsub(' 0', ' ')) or '', 'small')
+        imgui.Dummy({ 1, 66 })
+        local ahead, lately = miles.ahead(3), miles.lately(cfg, 3)
+        if #ahead > 0 then title('Next milestones') end
+        for _, m in ipairs(ahead) do
+            local rx, ry = imgui.GetCursorScreenPos()
+            local s = math.floor(m.have * 100 / m.need) .. '%'
+            put(d, rx + 4, ry + 2, S.C.text, fit(m.text, cw - 70))
+            put(d, rx + cw - 14 - width(s, 'small'), ry + 4, S.C.dim, s, 'small')
+            S.bar(d, rx + 4, ry + 23, cw - 18, 5, m.have / m.need, S.C.gold)
+            imgui.Dummy({ 1, 34 })
+        end
+        for _, m in ipairs(lately) do
+            local rx, ry = imgui.GetCursorScreenPos()
+            local s = ago(m.time)
+            put(d, rx + 4, ry + 2, S.C.done, fit(m.text, cw - 100, 'small'), 'small')
+            put(d, rx + cw - 14 - width(s, 'small'), ry + 2, S.C.faint, s, 'small')
+            imgui.Dummy({ 1, 18 })
+        end
+        imgui.Dummy({ 1, 8 })
+        title('Time on each job *')
+        local jobs = stats.jobs()
+        for _, j in ipairs(jobs) do
+            local rx, ry = imgui.GetCursorScreenPos()
+            local s = stats.time(j.s)
+            put(d, rx + 4, ry + 2, S.C.text, j.name)
+            put(d, rx + cw - 14 - width(s, 'small'), ry + 4, S.C.dim, s, 'small')
+            S.bar(d, rx + 4, ry + 23, cw - 18, 5, j.s / jobs[1].s, S.C.accent2)
+            imgui.Dummy({ 1, 34 })
+        end
+        if #jobs == 0 then wrapped(S.C.faint, 'Starts to fill in a minute.') end
+        imgui.Dummy({ 1, 8 })
+        group(d, 'Along the way', stats.LIFE)
+        wrapped(S.C.faint, 'Green: since you logged in.' .. ((v.since or 0) > 0 and ('  * Counted since ' .. os.date('%B %d, %Y', v.since):gsub(' 0', ' ') .. '.') or ''))
+    end)
+
+    column(2, function(d)
+        group(d, 'Combat', stats.COMBAT)
+        title('Your biggest hits *')
+        for _, b in ipairs(stats.BEST) do
+            local r = cfg.best[b[1]]
+            local rx, ry = imgui.GetCursorScreenPos()
+            number_row(d, cw, b[2], r and r.n or 0)
+            if r then
+                local s = ((r.with or '') ~= '' and r.with or '') .. (((r.with or '') ~= '' and (r.on or '') ~= '') and ' on ' or ((r.on or '') ~= '' and 'on ' or '')) .. (r.on or '')
+                put(d, rx + 4, ry + 21, S.C.dim, fit(s, cw - 20, 'small'), 'small')
+                imgui.Dummy({ 1, 16 })
+            end
+        end
+        imgui.Dummy({ 1, 8 })
+        group(d, 'Marks earned in all', stats.MARKS)
+    end)
+
+    column(3, function(d)
+        title('Boss Rush')
+        for _, r in ipairs(stats.RUSH) do number_row(d, cw, r[2], v[r[1]] or 0, v['s_' .. r[1]], r.new) end
+        if (v.brfast or 0) > 0 then number_row(d, cw, 'Fastest clear', stats.clock(v.brfast), 0, true) end
+        if (v.brfasth or 0) > 0 then number_row(d, cw, 'Fastest Hard Mode clear', stats.clock(v.brfasth), 0, true) end
+        for _, b in ipairs(stats.bosses or {}) do number_row(d, cw, b.name, b.n, 0, true) end
+        imgui.Dummy({ 1, 8 })
+        title('Notorious monsters *')
+        number_row(d, cw, 'Defeated', v.nms or 0, v.s_nms)
+        for _, m in ipairs(stats.nms or {}) do
+            local rx, ry = imgui.GetCursorScreenPos()
+            number_row(d, cw, fit(m.name, cw - 70), m.n)
+            put(d, rx + 4, ry + 21, S.C.dim, fit(win.zone_name(m.zone) or '', cw - 20, 'small'), 'small')
+            imgui.Dummy({ 1, 16 })
+        end
+        if (v.nms or 0) == 0 then wrapped(S.C.faint, 'Every one you defeat from now on is listed here.') end
+    end)
 end
 
 return P

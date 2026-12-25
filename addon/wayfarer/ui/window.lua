@@ -2,7 +2,7 @@
 Wayfarer - ui/window.lua
 The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
 the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, notes, pin to the tracker).
-The full-width pages (RUN, UNLOCKS, PROGRESS) are in ui/pages.lua.
+The full-width pages (RUN, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua.
 ]]
 
 local imgui = require('imgui')
@@ -34,6 +34,8 @@ local TABS = {
     { key = 'run', text = 'RUN' },
     { key = 'unlocks', text = 'UNLOCKS' },
     { key = 'progress', text = 'PROGRESS' },
+    { key = 'currency', text = 'CURRENCY' },
+    { key = 'stats', text = 'STATS' },
     { key = 'settings', text = 'SETTINGS' },
 }
 
@@ -226,13 +228,14 @@ local function header(dl, x, y, w)
     dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "WAYFARER")
     S.unfont(p)
     local tx = x + 14 + (S.inset or 0)
+    local tw = math.min(104, math.floor((w - 28 - 2 * (S.inset or 0)) / #TABS) - 4)
     for _, t in ipairs(TABS) do
-        if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, 104, 26) then
+        if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, tw, 26) then
             W.cfg.tab = t.key
             W.search[1] = ''
             changed()
         end
-        tx = tx + 108
+        tx = tx + tw + 4
     end
     -- search
     local sw = 300
@@ -733,6 +736,7 @@ local OPTIONS = {
     { 'tracker_on', 'Tracker', 'Your pinned quests and missions, with the step you are on.' },
     { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
     { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
+    { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts on and the STATS tab turned on.' },
     { 'Guide' },
     { 'guide_on', 'Quest arrow', 'Points to the next place of the quest you picked with "Guide me", or your top pinned one.' },
     { 'guide_mark', 'Marker over the NPC', 'A name tag and a light where the arrow leads. Needs VanaCore.' },

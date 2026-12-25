@@ -75,6 +75,8 @@ local AF = {
     { 'Blue Mage', 16, 'Beginnings', 'Omens', 'Transformations' },
     { 'Corsair', 17, 'Equipped for All Occasions', 'Navigating the Unfriendly Seas', 'Against All Odds' },
     { 'Puppetmaster', 18, 'The Wayward Automaton', 'Operation Teatime', 'Puppetmaster Blues' },
+    { 'Dancer', 19, 'The Unfinished Waltz', 'The Road to Divadom', 'Comeback Queen', later = true },
+    { 'Scholar', 20, 'On Sabbatical', 'Downward Helix', 'Seeing Blood Red', later = true },
 }
 U.AF = AF
 

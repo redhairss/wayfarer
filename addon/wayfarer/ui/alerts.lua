@@ -4,6 +4,7 @@ Small cards that slide in under the top of the screen:
   - "In progress here": when you enter a zone where a quest of yours is in progress.
   - "Quest nearby": when you come within range of an NPC who starts a quest you can take now (once per visit).
   - "Quest complete": with its reward.
+  - "Milestone": a round number passed (core/miles.lua); a click opens the STATS tab.
 Click a card to open the quest. NPC places come from the Journal's npc_positions (LandSandBoat's NPC data).
 ]]
 
@@ -37,6 +38,14 @@ function A.finished(win, e)
         local items = { { key = e.key, text = e.name } }
         if e.reward and e.reward ~= '' then items[2] = { key = e.key, text = 'Reward: ' .. e.reward } end
         push(e.kind == 'mission' and 'MISSION COMPLETE' or 'QUEST COMPLETE', S.C.done, items)
+    end
+end
+
+function A.milestone(win, texts)
+    if win.cfg.alerts_on and win.cfg.alert_miles ~= false then
+        local items = {}
+        for i, text in ipairs(texts) do items[i] = { tab = 'stats', text = text } end
+        push(#items > 1 and 'MILESTONES' or 'MILESTONE', S.C.gold, items)
     end
 end
 
@@ -140,13 +149,18 @@ function A.draw(win)
                 local ly = y + slide + 30 + (i - 1) * 22
                 imgui.SetCursorScreenPos({ x + 30, ly })
                 if imgui.InvisibleButton('##way_al_' .. n .. '_' .. i, { w - 40, 20 }) then
-                    win.select(it.key)
+                    if it.tab then
+                        win.cfg.tab, win.search[1], win.open[1] = it.tab, '', true
+                        win.changed()
+                    else
+                        win.select(it.key)
+                    end
                 end
                 local hot = imgui.IsItemHovered()
                 dl:AddText({ x + 34, ly + 1 }, S.col(hot and S.C.accent or S.C.text, a), S.fit(it.text, w - 54))
             end
             if #c.items > shown then
-                dl:AddText({ x + 34, y + slide + h - 20 - (S.skinned and 14 or 0) }, S.col(S.C.dim, a), string.format('and %d more (THIS ZONE tab)', #c.items - shown))
+                dl:AddText({ x + 34, y + slide + h - 20 - (S.skinned and 14 or 0) }, S.col(S.C.dim, a), string.format(c.items[1].tab and 'and %d more' or 'and %d more (THIS ZONE tab)', #c.items - shown))
             end
         end
         imgui.End()
