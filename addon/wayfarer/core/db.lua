@@ -191,11 +191,12 @@ function DB.load(addon_path, install_path)
         for _, v in ipairs(server) do
             local known = DB.by_key['q:' .. v.area .. ':' .. v.id]
             if known then
-                known.scripted = v.scripted
+                known.scripted, known.fame, known.gain = v.scripted, v.fame, v.gain
+                known.level = known.level or v.level
             else
                 add({
                     kind = 'quest', area = v.area, id = v.id, name = v.name, zone = v.zone, npc = v.npc,
-                    level = v.level, req = v.fame and ('Fame ' .. v.fame) or '', steps = {}, src = 'server',
+                    level = v.level, req = '', fame = v.fame, gain = v.gain, steps = {}, src = 'server',
                     scripted = v.scripted,
                 })
             end
@@ -203,6 +204,9 @@ function DB.load(addon_path, install_path)
     else
         DB.problems[#DB.problems + 1] = 'server_quests.lua: ' .. tostring(server)
     end
+
+    local ok3, levels = pcall(dofile, addon_path .. 'cdata' .. SEP .. 'zone_levels.lua')
+    DB.zone_levels = (ok3 and type(levels) == 'table') and levels or {}
 
     local ok2, places = pcall(dofile, addon_path .. 'cdata' .. SEP .. 'npcs.lua')     -- places the Journal data lacks
     if ok2 and type(places) == 'table' then
@@ -246,6 +250,9 @@ local function quest_status(e, lvl)
         return DB.UNKNOWN
     end
     if e.level and lvl and lvl < e.level then
+        return DB.LOCKED
+    end
+    if e.fame and DB.fame and DB.fame(e) == 'no' then          -- (core/fame.lua: your fame is known and too low)
         return DB.LOCKED
     end
     if e.nprereq then
@@ -335,7 +342,18 @@ function DB.index_names()
     end
 end
 
--- entries of one list, filtered: { kind, area, text, show = { done, active, open, locked } }
+-- does an entry have these words: anywhere, in its reward, or in what it needs
+function DB.matches(e, text, scope)
+    local note = DB.notes and DB.notes[e.key]
+    if scope == 'reward' then return (e.reward or ''):lower():find(text, 1, true) ~= nil end
+    if scope == 'items' then
+        if e.words == nil then e.words = ((e.items or '') .. ' ' .. table.concat(e.steps or {}, ' ')):lower() end
+        return e.words:find(text, 1, true) ~= nil
+    end
+    return e.search:find(text, 1, true) ~= nil or (type(note) == 'string' and note:lower():find(text, 1, true) ~= nil)
+end
+
+-- entries of one list, filtered: { kind, area, text, scope = 'all' | 'reward' | 'items', show = { done, active, open, locked } }
 function DB.list(f, lvl)
     local out = {}
     local zone = f.zone and znorm(f.zone)
@@ -343,7 +361,7 @@ function DB.list(f, lvl)
     for _, e in ipairs(DB.entries) do
         if (f.kind == nil or e.kind == f.kind) and (f.area == nil or e.area == f.area)
                 and (zone == nil or e.nzone == zone)
-                and (text == nil or e.search:find(text, 1, true)) then
+                and (text == nil or DB.matches(e, text, f.scope)) then
             local s = DB.status(e, lvl)
             if f.show == nil or f.show[s] ~= false then
                 out[#out + 1] = e

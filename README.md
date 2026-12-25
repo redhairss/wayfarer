@@ -4,8 +4,13 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 - **Window** (`/way` or Ctrl+J): every quest and mission with its status, read from the game's own quest log. Filter, search, or see what starts in the zone you're in.
 - **Tracker**: pin up to 8 quests or missions and see the step you're on.
-- **Guide me**: an arrow to the next NPC or zone, a marker over them, and a line on the ground to follow, across zones too.
-- **Steps tick themselves** when you talk to the NPC or reach the zone a step names. Steps to defeat something or get an item are yours to tick.
+- **Guide me**: an arrow to the next NPC or zone, a marker over them, and a line on the ground to follow, across zones too. It uses boats, airships, Home Points, Survival Guides and Teleport spells when they're quicker and you have them.
+- **What next?** The overview suggests quests you can take now, with the reasons: near you, your level, opens a job, you already have the items.
+- **Steps tick themselves** when you talk to the NPC, reach the zone, have the items or defeat the monsters a step names. The tracker counts along ("Honey 2/5").
+- **Run**: puts the stops of all your pinned quests in one short trip and lists the items to bring. Follow it with the arrow.
+- **Unlocks**: jobs, level limits, travel, bags, avatars and artifact armor, and what's left for each. Kept per character.
+- **Progress**: how far you are with each city and expansion, your fame, and what you finished lately.
+- **Notes**: write your own on any quest. Search finds them too, and can look only in rewards or needed items.
 - **Alerts** when a quest you can take is near, or one in progress belongs to this zone.
 
 ## What it needs
@@ -16,7 +21,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Unzip `wayfarer-1.1.0.zip` into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
+Unzip `wayfarer-1.2.0.zip` into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -29,6 +34,8 @@ To load it every time, close the launcher, open `config.json` in the XI Forever 
 |---|---|
 | `/way` | open or close the window |
 | `/way find <words>` | search |
+| `/way reward <words>` | search the rewards only |
+| `/way run` | plan your pinned quests as one trip and follow it; again to stop |
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |
 | `/way key <key or off>` | the key for the window (`^j` is Ctrl+J, `!j` is Alt+J) |
@@ -39,8 +46,11 @@ Most of these are on the SETTINGS tab as well.
 
 ## Known limits
 
-- The line knows walking only: no boats, airships, teleports or door puzzles.
-- Fame isn't checked, so a quest can say "Available" before your fame is high enough.
+- Wayfarer learns which Home Points and Survival Guides you have when you use one: use one of each once.
+- The game never says your fame. Talk to a town's fame checker (the PROGRESS tab names them) and Wayfarer knows it from then on. Until then a quest can say "Available" too early.
+- Door puzzles and lifts aren't on the walking map. There the arrow points straight at the exit and there's no line.
+- A step's items and monsters are read from the walkthrough's words. When a step is unclear it isn't ticked for you, and you can always tick or untick it yourself.
+- Travel times in a run are estimates.
 - With Mistglass 0.9.3 or older, Wayfarer's tracker and arrow stay on screen while Mistglass's equipment screen is open.
 - Quest data was made from XI Forever 0.5.7. A later update may add quests it doesn't know.
 

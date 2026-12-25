@@ -9,6 +9,14 @@ import os, re, sys
 
 AREAS = {'sandoria': 'sandoria', 'bastok': 'bastok', 'windurst': 'windurst', 'jeuno': 'jeuno',
          'otherAreas': 'other', 'outlands': 'outlands', 'ahtUrhgan': 'toau', 'crystalWar': 'wotg'}
+JOBS = {'WAR': 'WARRIOR', 'MNK': 'MONK', 'WHM': 'WHITE_MAGE', 'BLM': 'BLACK_MAGE', 'RDM': 'RED_MAGE', 'THF': 'THIEF', 'PLD': 'PALADIN',
+        'DRK': 'DARK_KNIGHT', 'BST': 'BEASTMASTER', 'BRD': 'BARD', 'RNG': 'RANGER', 'SAM': 'SAMURAI', 'NIN': 'NINJA', 'DRG': 'DRAGOON',
+        'SMN': 'SUMMONER', 'BLU': 'BLUE_MAGE', 'COR': 'CORSAIR', 'PUP': 'PUPPETMASTER', 'DNC': 'DANCER', 'SCH': 'SCHOLAR'}
+FAME = {'SANDORIA': 'sandoria', 'BASTOK': 'bastok', 'WINDURST': 'windurst', 'JEUNO': 'jeuno', 'NORG': 'norg',
+        'SELBINA_RABAO': 'selbina_rabao'}
+# quests made by a helper script (scripts/quests/jeuno/helpers.lua): who gives them
+HELPERS = {'BorghertzQuests': ('Upper Jeuno', 'Guslam'), 'GobbiebagQuest': ('Lower Jeuno', 'Bluffnix')}
+SETTINGS = {}                 # the server's level settings (ADVANCED_JOB_LEVEL = 30...)
 SMALL = {'a', 'an', 'the', 'of', 'in', 'on', 'to', 'and', 'for', 'at', 'by', 'from', 'with'}
 
 
@@ -57,8 +65,13 @@ def scripts(server):
                 continue
             text = open(os.path.join(dirpath, f), encoding='utf-8', errors='replace').read()
             m = re.search(r"Quest:new\(xi\.questLog\.(\w+),\s*xi\.quest\.id\.(\w+)\.(\w+)\)", text)
+            h = re.search(r"questId\s*=\s*xi\.quest\.id\.(\w+)\.(\w+)", text)      # (made by a helper: helpers.lua)
             if m:
                 found[(m.group(2), m.group(3))] = text
+            elif h:
+                found[(h.group(1), h.group(2))] = text
+            elif f.startswith('Unlocking_A_Myth_'):
+                found[('jeuno', 'UNLOCKING_A_MYTH_' + JOBS[f[17:20]])] = text
     return found
 
 
@@ -84,9 +97,24 @@ def describe(text):
         n = n.replace('_', ' ')
         if n not in npcs and n not in ('onTrigger', 'onTrade', 'onEventFinish'):
             npcs.append(n)
-    lvl = re.search(r"getMainLvl\(\)\s*>=\s*(\d+)", text)
-    fame = re.search(r"getFameLevel\([^)]*\)\s*>=\s*(\d+)", text)
-    return zone, npcs[:4], int(lvl.group(1)) if lvl else None, int(fame.group(1)) if fame else None
+    for helper, (hz, hn) in HELPERS.items():
+        if helper in text:
+            zone, npcs = hz, [hn]
+    first = text.split('QUEST_ACCEPTED')[0]                      # (what it takes to start: before the "in progress" part)
+    lvl = re.search(r"getMainLvl\(\)\s*>=\s*(?:xi\.settings\.main\.)?(\w+)", first)
+    lvl = lvl and (int(lvl.group(1)) if lvl.group(1).isdigit() else SETTINGS.get(lvl.group(1)))
+    fame = re.search(r"getFameLevel\(xi\.fameArea\.(\w+)\)\s*>=\s*(\d+)", first)
+    need = (FAME.get(fame.group(1)), int(fame.group(2))) if fame else None
+    if 'GobbiebagQuest' in text and re.search(r"\bfame\s*=\s*(\d+)", text):
+        need = ('jeuno', int(re.search(r"\bfame\s*=\s*(\d+)", text).group(1)))
+    gain = None
+    if 'GobbiebagQuest' not in text:
+        pts, where = re.search(r"\bfame\s*=\s*(\d+)", text), re.search(r"\bfameArea\s*=\s*xi\.fameArea\.(\w+)", text)
+        if pts and where and FAME.get(where.group(1)):
+            gain = (FAME[where.group(1)], int(pts.group(1)))
+    if need and (need[0] is None or need[1] < 2):
+        need = None
+    return zone, npcs[:4], lvl or None, need, gain
 
 
 def lua(s):
@@ -94,10 +122,12 @@ def lua(s):
 
 
 def main(server, out):
+    for m in re.finditer(r"^\s*(\w+_LEVEL)\s*=\s*(\d+)", open(os.path.join(server, 'settings/default/main.lua'), encoding='utf-8').read(), re.M):
+        SETTINGS[m.group(1)] = int(m.group(2))
     found, older = scripts(server), finished_elsewhere(server)
     rows = []
     for area, name, qid in ids(server):
-        zone, npcs, lvl, fame = describe(found.get((area, name), ''))
+        zone, npcs, lvl, need, gain = describe(found.get((area, name), ''))
         row = ['area = ' + lua(AREAS[area]), 'id = %d' % qid, 'name = ' + lua(title(name))]
         if zone:
             row.append('zone = ' + lua(zone))
@@ -106,8 +136,10 @@ def main(server, out):
             row.append('npcs = { ' + ', '.join(lua(n) for n in npcs) + ' }')
         if lvl:
             row.append('level = %d' % lvl)
-        if fame:
-            row.append('fame = %d' % fame)
+        if need:
+            row.append("fame = { '%s', %d }" % need)
+        if gain:
+            row.append("gain = { '%s', %d }" % gain)
         row.append('scripted = %s' % ('true' if (area, name) in found or (area, name) in older else 'false'))
         rows.append('    { ' + ', '.join(row) + ' },')
     with open(out, 'w', encoding='utf-8') as f:

@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.1.0'
+addon.version = '1.2.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = ''
 
@@ -11,10 +11,12 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way tracker        show or hide the on-screen tracker
   /way alerts         turn the "in progress here" / "quest nearby" cards on or off
   /way find <words>   open the window searching for <words>
+  /way run            plan your pinned quests as one trip and follow it (again: stop)
+  /way reward <words> the quests that give it
   /way guide          show or hide the quest arrow ("Guide me" on a quest picks which one it follows)
   /way guide mark     the light and name tag over the NPC on or off
   /way guide line     the line on the ground to walk along on or off
-  /way autotick       ticking steps by themselves (talking to the step's NPC, starting a quest, reaching a zone)
+  /way autotick       ticking steps by themselves (talking to the step's NPC, reaching a zone, having the items, kills)
   /way look           Mistglass's look or Wayfarer's own (seen after /addon reload wayfarer)
   /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
   /way places         put the windows back where they started
@@ -41,6 +43,13 @@ local alerts = require('ui.alerts')
 local arrow = require('ui.arrow')
 local autotick = require('core.autotick')
 local camp = require('core.camp')
+local bag = require('core.bag')
+local needs = require('core.needs')
+local fame = require('core.fame')
+local graph = require('core.graph')
+local plan = require('core.plan')
+local suggest = require('core.suggest')
+local unlocks = require('core.unlocks')
 
 local defaults = T{
     tab = 'overview',
@@ -62,6 +71,18 @@ local defaults = T{
     autotick = true,
     autotick_say = true,     -- the chat line for each step ticked by itself
     key = '^j',              -- '' for none
+    alert_done = true,       -- the card for a finished quest
+    go_ships = true,         -- the ways the guide may use (core/graph.lua)
+    go_crystals = true,
+    go_spells = true,
+    crystals = T{},          -- the Home Points and Survival Guides you have, as the game last said
+    fame = T{},              -- core/fame.lua
+    jobs = 0,                -- the jobs open to you, one bit each (core/unlocks.lua)
+    unlock_page = 'jobs',
+    run_on = false,          -- following the run (core/plan.lua)
+    kills = T{},             -- counts for the steps that ask to defeat something
+    notes = T{},
+    history = T{},           -- what was finished lately: "key|time"
     progress = T{},          -- the quest log, kept between sessions (core/state.lua)
 }
 
@@ -91,6 +112,13 @@ local function use(s)
         end
     end
     window.cfg = cfg
+    graph.cfg, fame.cfg, unlocks.cfg = cfg, cfg, cfg
+    db.notes = cfg.notes
+    fame.version = (fame.version or 0) + 1
+    window.version = window.version + 1
+    bag.reset()
+    plan.reset()
+    suggest.reset()
     S.placed = {}
     autotick.reset()
     state.reset()
@@ -127,6 +155,15 @@ local function zone_name(id)
     return zone_names[id] or nil
 end
 
+local function read_data()
+    db.load(S.addon_path, AshitaCore:GetInstallPath())
+    db.index_names()
+    needs.learn(db.entries)
+    unlocks.reset()
+    suggest.reset()
+    plan.reset()
+end
+
 local function read_game()
     local ctx = window.ctx
     pcall(function()
@@ -134,6 +171,8 @@ local function read_game()
         local party = mm:GetParty()
         local player = mm:GetPlayer()
         ctx.level = player:GetMainJobLevel()
+        ctx.job, ctx.sub, ctx.sublevel = player:GetMainJob(), player:GetSubJob(), player:GetSubJobLevel()
+        ctx.name = party:GetMemberName(0)
         ctx.zone_id = party:GetMemberZone(0)
         ctx.zone_name = zone_name(ctx.zone_id)
         local idx = party:GetMemberTargetIndex(0)
@@ -155,8 +194,9 @@ ashita.events.register('load', 'wayfarer_load', function()
         require('core.skin').apply(S, S.addon_path)            -- (Mistglass's glass and frames, where that addon is installed)
     end
     S.load_fonts(S.addon_path)
-    db.load(S.addon_path, AshitaCore:GetInstallPath())
-    db.index_names()
+    read_data()
+    db.fame = fame.check
+    window.zone_name = zone_name
     db.learn_zones(function(id)
         return AshitaCore:GetResourceManager():GetString('zones.names', id)
     end)
@@ -189,11 +229,39 @@ ashita.events.register('unload', 'wayfarer_unload', function()
     S.release()
 end)
 
+-- what an NPC's window tells: your fame, or the Home Points and Survival Guides you have
+local function learn(id, data)
+    local index = id == 0x034 and data:byte(0x29) + data:byte(0x2A) * 256 or data:byte(0x09) + data:byte(0x0A) * 256
+    local npc = AshitaCore:GetMemoryManager():GetEntity():GetName(index)
+    local area, level = fame.packet(id, data, window.ctx.zone_id, npc)
+    if area then
+        say(string.format('Your fame in %s is level %d.', area.name, level))
+        window.changed()
+        return
+    end
+    local new, first = graph.packet(id, data)
+    if new then
+        save_soon()
+        if first then
+            say(first == 'home' and 'Home Points learned: the guide can use yours now.' or 'Survival Guides learned: the guide can use yours now.')
+        end
+    end
+end
+
 ashita.events.register('packet_in', 'wayfarer_packet', function(e)
+    local data = e.data_modified or e.data
     if e.id == 0x056 then
-        state.on_packet(e.data_modified or e.data)
-    elseif cfg and (e.id == 0x032 or e.id == 0x033 or e.id == 0x034 or e.id == 0x052) then
-        pcall(autotick.packet, window, e.id, e.data_modified or e.data, say)
+        state.on_packet(data)
+    elseif cfg and (e.id == 0x029 or e.id == 0x032 or e.id == 0x033 or e.id == 0x034 or e.id == 0x052) then
+        pcall(autotick.packet, window, e.id, data, say)
+        if e.id == 0x032 or e.id == 0x034 then
+            pcall(learn, e.id, data)
+        end
+    elseif cfg and e.id == 0x01B then
+        local ok, new = pcall(unlocks.packet, e.id, data)
+        if ok and new then
+            save_soon()
+        end
     end
 end)
 
@@ -236,9 +304,27 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         settings.save()
         say('Look: ' .. cfg.look .. '. Type /addon reload wayfarer to see it.')
     elseif sub == 'find' then
-        window.search[1] = table.concat(args, ' ', 3)
+        window.search[1], window.scope = table.concat(args, ' ', 3), 'all'
         cfg.tab = 'quests'
         window.open[1] = true
+        window.changed()
+    elseif sub == 'reward' then
+        window.search[1], window.scope = table.concat(args, ' ', 3), 'reward'
+        cfg.tab = 'quests'
+        window.open[1] = true
+        window.changed()
+    elseif sub == 'run' then
+        if #cfg.pins == 0 then
+            say('Pin some quests first (right-click one in the QUESTS tab).')
+        else
+            cfg.run_on = not cfg.run_on
+            if cfg.run_on then
+                cfg.guide_on = true
+                plan.start(window, zone_name)
+            end
+            say(cfg.run_on and 'Following your run: the arrow goes to each stop in turn.' or 'Stopped following the run.')
+            window.changed()
+        end
     elseif sub == 'guide' then
         local what = (args[3] or ''):lower()
         if what == 'mark' then
@@ -279,16 +365,17 @@ ashita.events.register('command', 'wayfarer_command', function(e)
     elseif sub == 'reload' then
         broken = {}
         arrow.line_err = nil
-        db.load(S.addon_path, AshitaCore:GetInstallPath())
-        db.index_names()
+        read_data()
         arrow.forget()
         say(string.format('%d quests and missions read%s.', #db.entries, db.journal_found and '' or ' (Journal data not found)'))
     else
-        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way key <key|off>  |  /way places  |  /way reload')
+        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way reward <words>  |  /way run  |  /way key <key|off>  |  /way places  |  /way reload')
     end
 end)
 
 local PARTS = {
+    { 'item reading', function() bag.update() end },
+    { 'run planner', function() plan.update(window, zone_name) end },
     { 'window', function() window.draw() end },
     { 'tracker', function() tracker.draw(window) end },
     { 'step ticking', function() autotick.update(window, zone_name, say) end },

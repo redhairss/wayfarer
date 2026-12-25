@@ -10,6 +10,7 @@ local db = require('core.db')
 local state = require('core.state')
 local guide = require('core.guide')
 local route = require('core.route')
+local plan = require('core.plan')
 
 local A = {}
 
@@ -19,6 +20,10 @@ local resolved = { sig = nil, t = nil, why = '' }
 function A.guided(cfg, lvl)
     if not cfg.guide_on then
         return nil
+    end
+    local stop = plan.current(cfg, lvl)                        -- (following a run: its next stop)
+    if stop then
+        return stop.e, stop
     end
     local e = db.by_key[cfg.guide_key or '']
     if e and db.status(e, lvl) ~= db.DONE then
@@ -50,16 +55,18 @@ end
 
 function A.draw(win, zone_name_of)
     local cfg, ctx = win.cfg, win.ctx
-    local e = A.guided(cfg, ctx.level)
+    local e, stop = A.guided(cfg, ctx.level)
     if e == nil then
         guide.mark(nil, false)
         route.stop()
         return
     end
     local status = db.status(e, ctx.level)
-    local sig = table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version) }, '|')
+    local sig = table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version), stop and ('run' .. stop.n) or '' }, '|')
     if sig ~= resolved.sig then
-        local t, why = guide.resolve(e, status, cfg.ticks, ctx, zone_name_of)
+        local t, why
+        if stop then t = {} for k, v in pairs(stop.t) do t[k] = v end
+        else t, why = guide.resolve(e, status, cfg.ticks, ctx, zone_name_of) end
         resolved = { sig = sig, t = t, why = why or '' }
     end
     local t = resolved.t
@@ -67,9 +74,11 @@ function A.draw(win, zone_name_of)
     local line_ok, line_err = true, nil                        -- (an error in the line takes only the line away)
     if cfg.guide_line ~= false and not A.line_err then line_ok, line_err = pcall(route.update, t, ctx) else route.stop() end
     local spot = t                                             -- what the arrow and the light are on: the place, or the exit to it
-    if not here and route.exit then
-        local to = zone_name_of(route.exit.zone_id) or 'the next zone'
-        spot = { kind = 'npc', fixed = true, npc = 'To ' .. to, zone_id = ctx.zone_id, zone = to, x = route.exit.x, y = route.exit.y, z = route.exit.z }
+    local way = not here and route.exit or nil
+    if way and way.x then
+        local to = zone_name_of(way.zone_id) or 'the next zone'
+        local tag = (way.kind == 'ship' and ('Board ' .. way.name)) or (way.kind == 'crystal' and way.name) or ('To ' .. to)
+        spot = { kind = 'npc', fixed = true, npc = tag, zone_id = ctx.zone_id, zone = to, x = way.x, y = way.y, z = way.z }
     end
     guide.update(spot, ctx, route.ahead(7))
     if line_ok then line_ok, line_err = pcall(route.draw) end
@@ -121,13 +130,24 @@ function A.draw(win, zone_name_of)
         local tx = x + 72 + ins
         y = y + ins - (ins > 0 and 2 or 0)
         local ps = S.font('small')
-        local head = (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
+        local head = stop and string.format('STOP %d OF %d  -  ', stop.n, #plan.stops) or (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
         local title = S.fit(head .. e.name:upper(), w - 84 - ins * 2)
         dl:AddText({ tx, y + 9 }, S.col(S.C.accent), title)
         S.unfont(ps)
         local line1, line2
         if t == nil then
             line1, line2 = 'No place to point at', resolved.why
+        elseif route.why == 'aboard' and not here then
+            line1, line2 = 'On board', 'Step off when it lands, then on to ' .. t.zone
+        elseif way and way.kind == 'spell' then
+            line1, line2 = 'Cast ' .. way.name, 'Then on to ' .. (t.kind == 'npc' and (t.npc .. ', ') or '') .. t.zone
+        elseif way and way.kind == 'crystal' and spot ~= t then
+            line1 = 'Use the ' .. way.name
+            line2 = string.format('Go to %s%s  (%d yalms)', spot.zone, (way.out or ''):find('#') and (' ' .. way.out:match('#%d+')) or '',
+                math.floor((route.left or guide.dist or 0) + 0.5))
+        elseif way and way.kind == 'ship' and spot ~= t then
+            line1 = 'Take ' .. way.name
+            line2 = string.format('%d yalms to the dock', math.floor((route.left or guide.dist or 0) + 0.5))
         elseif spot ~= t then
             line1 = 'Head to ' .. spot.zone
             line2 = string.format('%d yalms', math.floor((route.left or guide.dist or 0) + 0.5))

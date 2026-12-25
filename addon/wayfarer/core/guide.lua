@@ -38,7 +38,9 @@ end
 local npc_index = nil    -- { { w = ' name ', name = 'Name' }, ... } longest first
 local zone_index = nil   -- { { w = ' zone name ', id = n }, ... }
 
+local name_of = nil               -- zone id -> name
 local function build_index(zone_name_of)
+    name_of = zone_name_of
     npc_index = {}
     for _, n in ipairs(db.npc_names or {}) do
         local w = words(n)
@@ -110,14 +112,20 @@ local function spot_of(name, here, prefer)
     if spots == nil then
         return nil
     end
-    for _, want in ipairs({ here, prefer }) do
+    for _, want in ipairs({ here or false, prefer or false }) do      -- (false: a nil would end the list)
         for _, p in ipairs(spots) do
             if want and p[1] == want then
                 return p, real
             end
         end
     end
-    return (#spots <= 2) and spots[1] or nil, real
+    local now = {}                                             -- (the same person in the past or in Abyssea comes last)
+    for _, p in ipairs(spots) do
+        local z = name_of and name_of(p[1]) or ''
+        if not z:find('Abyssea', 1, true) and not z:find('[S]', 1, true) then now[#now + 1] = p end
+    end
+    if #now == 0 then now = spots end
+    return (#now <= 2) and now[1] or nil, real
 end
 
 -----------------------------------
@@ -179,6 +187,27 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
         end
     end
     return nil, step and 'this step names no place' or 'no steps or place known'
+end
+
+-- the place of a step (nil: the NPC who gives the quest), wherever you are now: for the run (core/plan.lua)
+function G.place_of(e, step, zone_name_of)
+    G.ensure(zone_name_of)
+    local home = e.zone and db.zone_ids[db.znorm(e.zone)] or nil
+    local function npc(name, prefer)
+        local p, real = spot_of(name, nil, prefer or home)
+        if p == nil then return nil end
+        return { key = e.key, label = e.name, npc = real, zone_id = p[1], zone = zone_name_of(p[1]) or '?',
+                 x = p[2], y = p[3], z = p[4], kind = 'npc', why = step and 'step' or 'start' }
+    end
+    if step == nil then
+        return e.npc and e.npc ~= '' and npc(e.npc) or nil
+    end
+    local z = zone_in(step)
+    for _, n in ipairs(npcs_in(step)) do
+        local t = npc(n.name, z and z.id)
+        if t then return t end
+    end
+    return z and { key = e.key, label = e.name, zone_id = z.id, zone = z.name, kind = 'zone', why = 'step' } or nil
 end
 
 -- for the auto-tick: the names and the zone a step names

@@ -3,6 +3,7 @@ Wayfarer - ui/alerts.lua
 Small cards that slide in under the top of the screen:
   - "In progress here": when you enter a zone where a quest of yours is in progress.
   - "Quest nearby": when you come within range of an NPC who starts a quest you can take now (once per visit).
+  - "Quest complete": with its reward.
 Click a card to open the quest. NPC places come from the Journal's npc_positions (LandSandBoat's NPC data).
 ]]
 
@@ -27,6 +28,15 @@ local function push(title, color, items)
     table.insert(cards, 1, { title = title, color = color, items = items, born = os.clock() })
     while #cards > 3 do
         table.remove(cards)
+    end
+end
+
+-- a quest or mission was finished (core/autotick.lua says so)
+function A.finished(win, e)
+    if win.cfg.alerts_on and win.cfg.alert_done ~= false then
+        local items = { { key = e.key, text = e.name } }
+        if e.reward and e.reward ~= '' then items[2] = { key = e.key, text = 'Reward: ' .. e.reward } end
+        push(e.kind == 'mission' and 'MISSION COMPLETE' or 'QUEST COMPLETE', S.C.done, items)
     end
 end
 

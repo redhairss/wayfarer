@@ -1,13 +1,19 @@
 --[[
 Wayfarer - ui/window.lua
 The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
-the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, pin to the tracker).
+the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, notes, pin to the tracker).
+The full-width pages (RUN, UNLOCKS, PROGRESS) are in ui/pages.lua.
 ]]
 
 local imgui = require('imgui')
 local S = require('core.style')
 local db = require('core.db')
 local state = require('core.state')
+local bag = require('core.bag')
+local needs = require('core.needs')
+local fame = require('core.fame')
+local suggest = require('core.suggest')
+local pages = require('ui.pages')
 
 local W = {}
 
@@ -16,12 +22,18 @@ W.cfg = nil              -- the settings (wayfarer.lua)
 W.ctx = {}               -- { level, zone_name, zone_id } from the game, each frame
 W.on_change = nil        -- called when a setting changed (wayfarer.lua saves)
 W.search = { '' }
+W.scope = 'all'          -- where the search looks (SCOPES)
+W.version = 0            -- bumped when a setting, tick or pin changes
+W.zone_name = nil        -- zone id -> name (wayfarer.lua)
 
 local TABS = {
     { key = 'overview', text = 'OVERVIEW' },
     { key = 'missions', text = 'MISSIONS' },
     { key = 'quests', text = 'QUESTS' },
     { key = 'here', text = 'THIS ZONE' },
+    { key = 'run', text = 'RUN' },
+    { key = 'unlocks', text = 'UNLOCKS' },
+    { key = 'progress', text = 'PROGRESS' },
     { key = 'settings', text = 'SETTINGS' },
 }
 
@@ -33,6 +45,12 @@ local FILTERS = {
     { key = 'locked', text = 'Locked' },
 }
 
+local SCOPES = {
+    { key = 'all', text = 'Everything' },
+    { key = 'reward', text = 'Rewards' },
+    { key = 'items', text = 'Items needed' },
+}
+
 local ORDER = { active = 1, open = 2, locked = 3, unknown = 4, done = 5 }
 
 local cache = { version = -1, key = nil, list = {} }
@@ -40,10 +58,13 @@ local settings_page                                            -- (further down)
 
 local function changed()
     cache.version = -1
+    W.version = W.version + 1
     if W.on_change then
         W.on_change()
     end
 end
+
+W.changed = changed
 
 -----------------------------------
 -- small helpers
@@ -90,10 +111,28 @@ end
 -- the quest the arrow follows (nil: stop)
 function W.guide(key)
     if key then
-        W.cfg.guide_key, W.cfg.guide_on = key, true
+        W.cfg.guide_key, W.cfg.guide_on, W.cfg.run_on = key, true, false
     else
         W.cfg.guide_key, W.cfg.guide_on = '', false
     end
+    changed()
+end
+
+-- a quest or mission was finished (core/autotick.lua)
+function W.finished(e)
+    fame.earned(e)
+    table.insert(W.cfg.history, e.key .. '|' .. os.time())
+    while #W.cfg.history > 40 do table.remove(W.cfg.history, 1) end
+    for k in pairs(W.cfg.kills) do
+        if k:sub(1, #e.key + 1) == e.key .. '#' then W.cfg.kills[k] = nil end
+    end
+    require('ui.alerts').finished(W, e)
+    changed()
+end
+
+function W.set_note(key, text)
+    text = tostring(text or '')
+    W.cfg.notes[key] = text:find('%S') and text or nil
     changed()
 end
 
@@ -141,11 +180,11 @@ end
 local function current_list()
     local tab = W.cfg.tab
     local key = table.concat({ tab, tostring(W.cfg['area_' .. tab]), W.cfg.filter, W.search[1], tostring(W.ctx.zone_name),
-        tostring(W.ctx.level), tostring(W.cfg.all_eras) }, '|')
+        tostring(W.ctx.level), tostring(W.cfg.all_eras), W.scope, fame.version or 0 }, '|')
     if cache.version == state.version and cache.key == key then
         return cache.list
     end
-    local f = { text = W.search[1] }
+    local f = { text = W.search[1], scope = W.scope }
     if tab == 'missions' or tab == 'quests' then
         f.kind = tab == 'missions' and 'mission' or 'quest'
         if f.text == '' then
@@ -186,17 +225,17 @@ local function header(dl, x, y, w)
     local p = S.font('title')
     dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "WAYFARER")
     S.unfont(p)
-    local tx = x + 200
+    local tx = x + 14 + (S.inset or 0)
     for _, t in ipairs(TABS) do
-        if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 16, 100, 26) then
+        if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, 104, 26) then
             W.cfg.tab = t.key
             W.search[1] = ''
             changed()
         end
-        tx = tx + 104
+        tx = tx + 108
     end
     -- search
-    local sw = 210
+    local sw = 300
     imgui.SetCursorScreenPos({ x + w - sw - 54, y + 17 })
     imgui.PushItemWidth(sw)
     imgui.PushStyleColor(ImGuiCol_FrameBg, { 1, 1, 1, 0.06 })
@@ -220,7 +259,7 @@ local function header(dl, x, y, w)
     local c = S.col(hot and S.C.accent or S.C.dim)
     dl:AddLine({ cx - 6, cy - 6 }, { cx + 6, cy + 6 }, c, 2)
     dl:AddLine({ cx + 6, cy - 6 }, { cx - 6, cy + 6 }, c, 2)
-    dl:AddLine({ x + 14, y + 56 }, { x + w - 14, y + 56 }, S.col(S.C.line), 1)
+    dl:AddLine({ x + 14, y + 86 }, { x + w - 14, y + 86 }, S.col(S.C.line), 1)
 end
 
 -----------------------------------
@@ -325,6 +364,26 @@ end
 -----------------------------------
 -- middle column
 -----------------------------------
+local function scopes(dl)
+    local x, y = imgui.GetCursorScreenPos()
+    local cx = x
+    local ps = S.font('small')
+    for _, f in ipairs(SCOPES) do
+        local w = imgui.CalcTextSize(f.text) + 18
+        imgui.SetCursorScreenPos({ cx, y })
+        if imgui.InvisibleButton('##way_scope_' .. f.key, { w, 22 }) then
+            W.scope = f.key
+            changed()
+        end
+        local on, hot = W.scope == f.key, imgui.IsItemHovered()
+        dl:AddRectFilled({ cx, y }, { cx + w, y + 22 }, S.col(S.C.gold, on and 0.30 or (hot and 0.14 or 0.05)), 11)
+        dl:AddText({ cx + 9, y + 4 }, S.col(on and S.C.text or S.C.dim), f.text)
+        cx = cx + w + 5
+    end
+    S.unfont(ps)
+    imgui.SetCursorScreenPos({ x, y + 28 })
+end
+
 local function filters(dl)
     local x, y = imgui.GetCursorScreenPos()
     local cx = x
@@ -374,20 +433,65 @@ local function entry_row(dl, item)
     local name = S.fit(e.name, w - 60)
     dl:AddText({ x + 28, y + 6 }, S.col(s == 'done' and S.C.dim or S.C.text), name)
     local ps = S.font('small')
-    local sub = S.fit(sub_line(e), w - 40)
-    dl:AddText({ x + 28, y + 26 }, S.col(S.C.faint), sub)
+    local words, c = sub_line(e), S.C.faint
+    if W.search[1] ~= '' and e.reward and e.reward:lower():find(W.search[1]:lower(), 1, true) then
+        words, c = 'Reward: ' .. e.reward, S.C.gold
+    end
+    dl:AddText({ x + 28, y + 26 }, S.col(c), S.fit(words, w - 40))
     S.unfont(ps)
     if W.pinned(e.key) then
         local px, py = x + w - 16, y + 15
         dl:AddQuadFilled({ px, py - 6 }, { px + 5, py }, { px, py + 6 }, { px - 5, py }, S.col(S.C.accent))
     end
+    if W.cfg.notes[e.key] then                             -- a small page: it has a note of yours
+        local px, py = x + w - 36, y + 9
+        dl:AddRect({ px, py }, { px + 10, py + 12 }, S.col(S.C.gold), 1, 0, 1)
+        dl:AddLine({ px + 3, py + 4 }, { px + 7, py + 4 }, S.col(S.C.gold), 1)
+        dl:AddLine({ px + 3, py + 7 }, { px + 7, py + 7 }, S.col(S.C.gold), 1)
+    end
+end
+
+-- "what should I do next?", on top of the overview
+local function suggestions(dl)
+    local list = suggest.update(W, W.zone_name)
+    if #list == 0 then return end
+    local function head(text)
+        local x, y = imgui.GetCursorScreenPos()
+        local ps = S.font('small')
+        dl:AddText({ x + 8, y + 2 }, S.col(S.C.accent), text)
+        S.unfont(ps)
+        imgui.Dummy({ 1, 18 })
+    end
+    head('TRY NEXT')
+    for _, it in ipairs(list) do
+        local x, y = imgui.GetCursorScreenPos()
+        local w, h = imgui.GetContentRegionAvail(), 44
+        if imgui.InvisibleButton('##way_next_' .. it.e.key, { w, h }) then
+            W.cfg.selected = it.e.key
+            changed()
+        end
+        local hot, sel = imgui.IsItemHovered(), W.cfg.selected == it.e.key
+        if imgui.IsItemClicked(1) then W.toggle_pin(it.e.key) end
+        dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(sel and S.C.row_sel or (hot and S.C.row_hot or S.C.row)), 6)
+        S.dot(dl, x + 14, y + 15, 'open')
+        dl:AddText({ x + 28, y + 4 }, S.col(S.C.text), S.fit(it.e.name, w - 40))
+        local ps = S.font('small')
+        local why = #it.why > 0 and table.concat(it.why, ', ') or sub_line(it.e)
+        dl:AddText({ x + 28, y + 24 }, S.col(S.C.accent2), S.fit(why:sub(1, 1):upper() .. why:sub(2), w - 40))
+        S.unfont(ps)
+        if hot then imgui.SetTooltip(it.e.name .. '\n' .. sub_line(it.e) .. '\nRight-click: pin it.') end
+    end
+    imgui.Dummy({ 1, 4 })
+    head('IN PROGRESS AND PINNED')
 end
 
 local function middle_column(dl)
+    if W.search[1] ~= '' then scopes(dl) end
     filters(dl)
     local list = current_list()
     imgui.BeginChild('##way_list_scroll', { 0, 0 }, false)
     local ldl = imgui.GetWindowDrawList()
+    if W.cfg.tab == 'overview' and W.search[1] == '' and W.cfg.filter == 'all' then suggestions(ldl) end
     if #list == 0 then
         local x, y = imgui.GetCursorScreenPos()
         local t = W.cfg.tab == 'overview' and 'Nothing in progress or pinned yet.' or 'Nothing here with this filter.'
@@ -434,6 +538,23 @@ local function banner_for(e)
     end
     return area and area.banner or 'q_other'
 end
+
+-- "Bee Pollen 2/3, Honey 5/5" for a step: { text, full } or nil
+function W.count_line(step, key, i)
+    local out, full = {}, true
+    for _, c in ipairs(needs.counts(step, W.cfg.kills[key .. '#' .. i])) do
+        if c.key then
+            out[#out + 1] = c.text .. (c.full and ': you have it' or ': not yet')
+        else
+            out[#out + 1] = string.format('%s %d/%d', c.text, math.min(c.have, 999), c.n)
+                .. ((not c.full and (c.stored or 0) > 0) and string.format(' (%d in storage)', c.stored) or '')
+        end
+        full = full and c.full
+    end
+    return #out > 0 and { text = table.concat(out, ',  '), full = full } or nil
+end
+
+local note_for, note_buf = nil, { '' }
 
 local function detail(dl)
     local e = db.by_key[W.cfg.selected or '']
@@ -502,10 +623,19 @@ local function detail(dl)
     else
         info_row('Starts with', e.npc)
         info_row('Where', e.loc or e.zone)
-        info_row('Requires', (e.req ~= '' and e.req) or (e.level and ('Lv.' .. e.level)))
+        local req = tostring(e.req or '')
+        if e.fame then req = req:gsub('Fame %d+%s*%b()', ''):gsub('Fame %d+', ''):gsub('^[%s,]+', ''):gsub('[%s,]+$', '') end
+        info_row('Requires', (req ~= '' and req) or (e.level and ('Lv.' .. e.level)))
+        info_row('Fame', fame.text(e))
         info_row('After', e.prereq)
         info_row('You need', e.items)
         info_row('Reward', e.reward)
+        if s ~= 'done' then
+            local lo, where = suggest.danger(e, W.zone_name)
+            if lo > (W.ctx.level or 99) + 3 then
+                info_row('Careful', string.format('It leads to %s, where most monsters are Lv.%d and up.', where, lo))
+            end
+        end
     end
 
     local steps = e.steps or {}
@@ -538,6 +668,18 @@ local function detail(dl)
             imgui.PushStyleColor(ImGuiCol_Text, on and S.C.faint or (i == cur and S.C.text or S.C.dim))
             imgui.TextUnformatted(step)
             imgui.PopStyleColor(1)
+            if not on and s ~= 'done' then
+                local line = W.count_line(step, e.key, i)
+                if line then
+                    local lx, ly = imgui.GetCursorScreenPos()
+                    imgui.SetCursorScreenPos({ cx + 28, ly })
+                    local pc = S.font('small')
+                    imgui.PushStyleColor(ImGuiCol_Text, line.full and S.C.done or S.C.active)
+                    imgui.TextUnformatted(line.text)
+                    imgui.PopStyleColor(1)
+                    S.unfont(pc)
+                end
+            end
             imgui.Dummy({ 1, 4 })
         end
     elseif e.kind == 'mission' and db.next_with_steps(e) then
@@ -559,6 +701,26 @@ local function detail(dl)
         imgui.PopStyleColor(1)
     end
     imgui.PopTextWrapPos()
+
+    -- your notes
+    imgui.Dummy({ 1, 10 })
+    local pn = S.font('small')
+    imgui.PushStyleColor(ImGuiCol_Text, S.C.accent)
+    imgui.TextUnformatted('YOUR NOTES')
+    imgui.PopStyleColor(1)
+    S.unfont(pn)
+    if note_for ~= e.key then
+        note_for, note_buf[1] = e.key, W.cfg.notes[e.key] or ''
+    end
+    imgui.PushStyleColor(ImGuiCol_FrameBg, { 1, 1, 1, 0.05 })
+    local typed
+    if imgui.InputTextMultiline then
+        typed = imgui.InputTextMultiline('##way_note', note_buf, 1000, { w - 16, 70 })
+    else
+        typed = imgui.InputText('##way_note', note_buf, 1000)
+    end
+    imgui.PopStyleColor(1)
+    if typed then W.set_note(e.key, note_buf[1]) end
     imgui.Dummy({ 1, 16 })
     imgui.EndChild()
 end
@@ -570,12 +732,16 @@ local OPTIONS = {
     { 'On screen' },
     { 'tracker_on', 'Tracker', 'Your pinned quests and missions, with the step you are on.' },
     { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
+    { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
     { 'Guide' },
     { 'guide_on', 'Quest arrow', 'Points to the next place of the quest you picked with "Guide me", or your top pinned one.' },
     { 'guide_mark', 'Marker over the NPC', 'A name tag and a light where the arrow leads. Needs VanaCore.' },
     { 'guide_line', 'Line on the ground', 'The way to walk, across zones too. Needs VanaCore and the server on this PC.' },
+    { 'go_ships', 'Use boats and airships', 'Airships only when you have the pass.' },
+    { 'go_crystals', 'Use Home Points and Survival Guides', 'Only ones you have. Use one of each once, so Wayfarer learns which.' },
+    { 'go_spells', 'Use Teleport spells', 'When you are a White Mage (or have it as support job) and know the spell.' },
     { 'Steps' },
-    { 'autotick', 'Tick steps by themselves', 'When you talk to the NPC a step names, or reach its zone.' },
+    { 'autotick', 'Tick steps by themselves', 'Talking to its NPC, reaching its zone, having its items, defeating its monsters.' },
     { 'autotick_say', 'Say so in chat', 'A line in chat for each step ticked that way.' },
 }
 
@@ -595,7 +761,7 @@ function settings_page()
                 cfg[o[1]] = v[1]
                 changed()
             end
-            imgui.SameLine(260)
+            imgui.SameLine(300)
             imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
             imgui.TextUnformatted(o[3])
             imgui.PopStyleColor(1)
@@ -682,12 +848,13 @@ function W.draw()
 
         header(dl, x, y, w)
 
-        local top = 70
+        local top = 98
         local ch = h - top - 14
-        if cfg.tab == 'settings' and W.search[1] == '' then
+        local full = W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
+        if full then
             imgui.SetCursorScreenPos({ x + 24, y + top })
-            imgui.BeginChild('##way_settings', { w - 48, ch }, false)
-            settings_page()
+            imgui.BeginChild('##way_page_' .. cfg.tab, { w - 48, ch }, false)
+            full(W, w - 48, ch)
             imgui.EndChild()
         else
         local lw, mw = 236, 340

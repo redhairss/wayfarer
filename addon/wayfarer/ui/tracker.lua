@@ -155,11 +155,24 @@ function T.draw(win)
                     imgui.TextUnformatted(string.format('%d/%d  %s', i, #e.steps, step))
                     imgui.PopStyleColor(1)
                     imgui.PopTextWrapPos()
+                    local line = win.count_line(step, key, i)
+                    if line then
+                        imgui.SetCursorScreenPos({ rx + 34, select(2, imgui.GetCursorScreenPos()) })
+                        imgui.PushStyleColor(ImGuiCol_Text, line.full and S.C.done or S.C.active)
+                        imgui.TextUnformatted(S.fit(line.text, w - 70 - ins))
+                        imgui.PopStyleColor(1)
+                    end
                 else
                     imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.faint)
                     local nxt = e.kind == 'mission' and #(e.steps or {}) == 0 and db.next_with_steps(e)
                     imgui.TextUnformatted(nxt and S.fit('Leads to: ' .. nxt.name, w - 50 - ins) or (e.steps and #e.steps > 0) and 'Every step ticked' or (e.zone and e.zone ~= '') and (e.npc and (e.npc .. ', ' .. e.zone) or e.zone) or 'No steps listed')
+                    imgui.PopStyleColor(1)
+                end
+                if cfg.notes[key] and s ~= 'done' then
+                    imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
+                    imgui.PushStyleColor(ImGuiCol_Text, S.C.gold)
+                    imgui.TextUnformatted(S.fit('Note: ' .. (cfg.notes[key]:gsub('%s+', ' ')), w - 50 - ins))
                     imgui.PopStyleColor(1)
                 end
                 S.unfont(sp)

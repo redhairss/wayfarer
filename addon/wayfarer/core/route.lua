@@ -1,27 +1,22 @@
 --[[
 Wayfarer - core/route.lua
 The line on the ground to where the guided quest goes: the way to walk in this zone (core/navmesh.lua), to the place itself
-or to the exit that leads there soonest (cdata/routes.lua), drawn as a ribbon with arrows running along it.
+or to the exit, ship or crystal that leads there soonest (core/graph.lua), drawn as a ribbon with arrows running along it.
 What a wall hides is drawn faint. The maps are read from the server's folder; without them there is no line, only the arrow.
 ]]
 local imgui = require('imgui')
 local S = require('core.style')
 local N = require('core.navmesh')
+local graph = require('core.graph')
 local SEP = package.config:sub(1, 1)
 local V = rawget(_G, 'vana')
 
 local R = { points = nil, length = nil, left = nil, exit = nil, hops = 0, why = '' }
 local AHEAD, WIDTH = 60, 0.32                                  -- yalms drawn in front of you, half the ribbon's width
-local data, mesh, mesh_zone, folder
+local mesh, mesh_zone, folder
 local job, job_sig, goal, retry_at, at, seen, turn = nil, nil, nil, 0, 1, {}, 0
 
-local function routes()
-    if data == nil then
-        local ok, d = pcall(dofile, S.addon_path .. 'cdata' .. SEP .. 'routes.lua')
-        data = (ok and type(d) == 'table') and d or { nav = {}, exits = {} }
-    end
-    return data
-end
+local routes = graph.data
 
 local function open_mesh(zone)
     if mesh_zone == zone and mesh then return mesh end
@@ -47,39 +42,6 @@ end
 
 local function far(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 
--- the exits of this zone that lead to `zone`, best first: { exit, zones to go, yalms }. `x, y`: the place in that zone
-function R.exits_to(here, x0, y0, zone, x, y)
-    local D = routes()
-    local list = {}
-    for z, l in pairs(D.exits) do
-        for i, e in ipairs(l) do list[#list + 1] = { z = z, i = i, e = e } end
-    end
-    local into = {}
-    for _, n in ipairs(list) do
-        into[n.e[1]] = into[n.e[1]] or {}; table.insert(into[n.e[1]], n)
-        if n.e[1] == zone then n.d, n.hops = 30 + (x and far(n.e[5], n.e[6], x, y) or 0), 1 end
-    end
-    while true do                                              -- (from the goal back: 800 exits, so a plain search will do)
-        local b
-        for _, n in ipairs(list) do if n.d and not n.done and (b == nil or n.d < b.d) then b = n end end
-        if b == nil then break end
-        b.done = true
-        for _, n in ipairs(into[b.z] or {}) do
-            local walk = n.e[8][b.i] or -1
-            if walk >= 0 and n.z ~= zone and not n.done then
-                local d = b.d + walk + 30 + ((D.dungeon or {})[b.z] and 2500 or 0)   -- (round a dungeon, unless it's that or nothing)
-                if n.d == nil or d < n.d then n.d, n.hops = d, b.hops + 1 end
-            end
-        end
-    end
-    local out = {}
-    for _, n in ipairs(list) do
-        if n.z == here and n.d then out[#out + 1] = { exit = n.e, hops = n.hops, d = n.d + far(x0, y0, n.e[2], n.e[3]) } end
-    end
-    table.sort(out, function(a, b) return a.d < b.d end)
-    return out
-end
-
 -- the points a yalm apart, each with the way left to go
 local function even(path)
     local out, carry = {}, 0
@@ -102,29 +64,41 @@ local function even(path)
     return out
 end
 
-local function plan(t, here, x, y, h)
+local function plan(t, here, x, y, h, ctx)
+    if graph.aboard(ctx.zone_name) then return nil, 'aboard' end
     local m, no = open_mesh(here)
-    if m == nil then return nil, no or 'no walking map' end
     local from = { x = x, y = y, h = h }
     if t.zone_id == here then
+        if m == nil then return nil, no or 'no walking map' end
         local p, why = m:path(from, { x = t.x, y = t.y, h = t.z or h }, 12, 300)
         if p == nil then return nil, why end
         return { points = even(p), hops = 0 }
     end
-    local list = R.exits_to(here, x, y, t.zone_id, t.x, t.y)
-    if #list == 0 then return nil, 'no way there on foot' end
+    local list = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx)
+    if #list == 0 then return nil, m == nil and (no or 'no walking map') or 'no way there that you can take' end
     local best
-    for i = 1, math.min(#list, 6) do                           -- the first ones may be in a part of the zone you can't reach
+    for i = 1, math.min(#list, 8) do                           -- the first ones may be in a part of the zone you can't reach
         local c = list[i]
         local e = c.exit
         if best and c.d >= best.d then break end
-        local p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 12, 300)
-        if p then
-            c.d = c.d - far(x, y, e[2], e[3]) + len
-            if best == nil or c.d < best.d then best = { d = c.d, points = even(p), hops = c.hops, exit = { zone_id = e[1], x = e[2], y = e[3], z = e[4] } } end
+        if c.kind == 'spell' then
+            best = { d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = 'spell', name = c.name } }
+        elseif m then
+            local p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 12, 300)
+            if p then
+                c.d = c.d - far(x, y, e[2], e[3]) + len
+                if best == nil or c.d < best.d then
+                    best = { d = c.d, points = even(p), hops = c.hops,
+                             exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
+                end
+            end
         end
     end
-    if best == nil then return nil, 'no way to an exit from here' end
+    if best == nil then                                        -- no line to draw, but the arrow can still point at the best way out
+        local c = list[1]
+        local e = c.exit
+        return { d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
+    end
     return best
 end
 
@@ -137,10 +111,10 @@ end
 function R.update(t, ctx)
     if t == nil or ctx.x == nil or ctx.zone_id == nil or t.zone_id == nil or (t.zone_id == ctx.zone_id and not t.x) then return R.stop() end
     local now = os.clock()
-    local sig = ctx.zone_id .. '|' .. t.zone_id .. '|' .. tostring(t.key) .. '|' .. tostring(t.npc)
+    local sig = ctx.zone_id .. '|' .. tostring(ctx.job) .. '|' .. t.zone_id .. '|' .. tostring(t.key) .. '|' .. tostring(t.npc) .. '|' .. graph.signature()
     if sig ~= job_sig then R.stop(); job_sig, retry_at, goal = sig, 0, nil end
     local moved = goal and t.x and far(goal.x, goal.y, t.x, t.y) > 3   -- (they walk about: the old line stays till the new one is there)
-    local off = R.points == nil or moved
+    local off = (R.points == nil and not (R.exit and R.exit.kind == 'spell')) or moved
     if R.points then
         local best
         for i = math.max(1, at - 15), math.min(#R.points, at + 40) do
@@ -155,7 +129,7 @@ function R.update(t, ctx)
         if off then
             local x, y, z = ctx.x, ctx.y, ctx.z or 0
             goal = t.x and { x = t.x, y = t.y } or nil
-            job = coroutine.create(function() return plan(t, ctx.zone_id, x, y, z) end)
+            job = coroutine.create(function() return plan(t, ctx.zone_id, x, y, z, ctx) end)
         end
     end
     if job then
@@ -164,7 +138,8 @@ function R.update(t, ctx)
             job, retry_at = nil, now + 1.5
             if ok and res then
                 R.points, R.exit, R.hops, R.why, at, seen = res.points, res.exit, res.hops, '', 1, {}
-                R.left = R.points[1].left
+                R.left = R.points and R.points[1].left or nil
+                if R.points == nil then retry_at = now + 8 end
             else
                 R.points, R.exit, R.left = nil, nil, nil
                 if why or not ok then R.why = tostring(why or res) end
