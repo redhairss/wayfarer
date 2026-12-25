@@ -421,6 +421,11 @@ function P.currency(win, w, h)
     local cw = math.floor((w - 40) / 3)
     local cols = { {}, {}, {} }
     local high = { 0, 0, 0 }
+    local timers = wallet.timers()
+    if timers then
+        cols[1][1], high[1] = { 'Dynamis timers', rows = timers }, 34
+        for _, r in ipairs(timers) do high[1] = high[1] + (r.note and 46 or 28) end
+    end
     for i, g in ipairs(wallet.rows()) do
         local c = i <= 3 and i or 1
         if i > 3 then for k = 2, 3 do if high[k] < high[c] then c = k end end end
@@ -439,20 +444,21 @@ function P.currency(win, w, h)
             title(g[1])
             for _, r in ipairs(g.rows) do
                 local rx, ry = imgui.GetCursorScreenPos()
-                local amount = wallet.comma(r.n)
+                local amount = r.value or wallet.comma(r.n)
+                local some = r.value ~= nil or r.n + r.bag > 0
                 local p = S.font('body')
                 local aw = imgui.CalcTextSize(amount)
                 S.unfont(p)
-                put(d, rx + 4, ry + 2, r.n + r.bag > 0 and S.C.text or S.C.faint, r.name)
-                put(d, rx + cw - 14 - aw, ry + 2, r.n + r.bag > 0 and S.C.gold or S.C.faint, amount)
-                if r.gained ~= 0 then
+                put(d, rx + 4, ry + 2, some and S.C.text or S.C.faint, fit(r.name, cw - 28 - aw))
+                put(d, rx + cw - 14 - aw, ry + 2, r.ready and S.C.done or some and S.C.gold or S.C.faint, amount)
+                if (r.gained or 0) ~= 0 then
                     local s = (r.gained > 0 and '+' or '') .. wallet.comma(r.gained)
                     local p2 = S.font('small')
                     local sw = imgui.CalcTextSize(s)
                     S.unfont(p2)
                     put(d, rx + cw - 24 - aw - sw, ry + 4, r.gained > 0 and S.C.done or S.C.dim, s, 'small')
                 end
-                local under = r.bag > 0 and ('and ' .. wallet.comma(r.bag) .. ' in your bag') or r.note
+                local under = (r.bag or 0) > 0 and ('and ' .. wallet.comma(r.bag) .. ' in your bag') or r.note
                 if under then put(d, rx + 4, ry + 21, S.C.dim, fit(under, cw - 20, 'small'), 'small') end
                 imgui.Dummy({ 1, under and 40 or 22 })
             end

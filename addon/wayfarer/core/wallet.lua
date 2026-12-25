@@ -49,7 +49,7 @@ end
 function W.line(body)
     if body:match('^end') then
         if W.coming then
-            W.have, W.coming, W.tries = W.coming, nil, 0
+            W.have, W.coming, W.tries, W.at = W.coming, nil, 0, os.clock()
             W.first = W.first or W.have
         end
         return
@@ -73,6 +73,33 @@ function W.rows()
         if #rows > 0 then out[#out + 1] = { g[1], rows = rows } end
     end
     return out
+end
+
+-- Dynamis: the wait before the next run, runs that are on, and areas that open again soon. Counted down here between two
+-- answers. nil on a server that does not tell.
+W.AREAS = { { 'sandoria', 'San d\'Oria' }, { 'bastok', 'Bastok' }, { 'windurst', 'Windurst' }, { 'jeuno', 'Jeuno' }, { 'beaucedine', 'Beaucedine' },
+    { 'xarcabard', 'Xarcabard' }, { 'valkurm', 'Valkurm' }, { 'buburimu', 'Buburimu' }, { 'qufim', 'Qufim' }, { 'tavnazia', 'Tavnazia' } }
+function W.clock(s)
+    s = math.ceil(s)
+    if s >= 86400 then return ('%dd %dh %02dm'):format(math.floor(s / 86400), math.floor(s / 3600) % 24, math.floor(s / 60) % 60) end
+    if s >= 3600 then return ('%d:%02d:%02d'):format(math.floor(s / 3600), math.floor(s / 60) % 60, s % 60) end
+    return ('%d:%02d'):format(math.floor(s / 60), s % 60)
+end
+function W.timers()
+    if not W.have or not W.have.dy_wait then return nil end
+    local gone = os.clock() - (W.at or os.clock())
+    local function left(key) return math.max(0, (W.have[key] or 0) - gone) end
+    local wait = left('dy_wait')
+    local rows = { { name = 'Next Dynamis run', value = wait > 0 and W.clock(wait) or 'Ready now', ready = wait <= 0, note = W.have.dy_off == 1 and 'This server has no wait between runs' or nil } }
+    for _, a in ipairs(W.AREAS) do
+        local run, back, open = left('dyrun_' .. a[1]), left('dyback_' .. a[1]), left('dyopen_' .. a[1])
+        if run > 0 then
+            rows[#rows + 1] = { name = a[2] .. ': time left', value = W.clock(run), note = back > 0 and ('Nobody is inside. It closes in ' .. W.clock(back)) or nil }
+        elseif open > 0 then
+            rows[#rows + 1] = { name = a[2] .. ' opens again in', value = W.clock(open) }
+        end
+    end
+    return rows
 end
 
 function W.comma(n)

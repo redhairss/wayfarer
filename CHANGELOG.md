@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- New: Dynamis timers on the CURRENCY tab: how long until your next run, how long a run has left, how long you can still go back in, and when an area opens again. Needs extra server files that aren't released yet; without them nothing changes.
+
 ## 1.3.0
 - New: CURRENCY tab: marks, Dynamis coins, gil, points, seals and stored crystals in one place, with what you earned since you first opened it. Needs an XI: Forever Offline server that has the !wallet command; it asks nothing until you press the button.
 - New: STATS tab: play time, time on each job, monsters and notorious monsters defeated, Boss Rush, your biggest hits and more, with what this session added. Most of it needs an XI: Forever Offline server that has the !lifestats command.

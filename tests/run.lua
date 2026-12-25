@@ -351,6 +351,13 @@ do
     ok(not hear('Tovan : [WF:C]bm:1') and not hear('look at my !wallet now'), 'talk is left alone')
     n0 = #cmds; for _ = 1, 40 do frame(nil, 0.1) end; ok(#cmds == n0, 'not asked again at once'); for _ = 1, 110 do frame(nil, 0.1) end; ok(#cmds == n0 + 1, 'again after a while')
     hear('[WF:C]bm:1290,rm:14,bronze:0,shell:0,byne:20,bag_byne:100,gil:1234000'); hear('[WF:C]end'); frame(); ok(has('+30') and has('-567') and has('+100') and has('and 100 in your bag'), 'what was earned')
+    -- the Dynamis timers: none on a server that does not tell; counted down between two answers, never below nothing
+    ok(wa.timers() == nil and not has('DYNAMIS TIMERS'), 'no timers without an answer about them')
+    ok(wa.clock(0.2) == '0:01' and wa.clock(65) == '1:05' and wa.clock(3600) == '1:00:00' and wa.clock(255600) == '2d 23h 00m', 'clock')
+    hear('[WF:C]bm:1,dy_wait:0,dy_off:1,dyrun_windurst:2480'); hear('[WF:C]end'); frame(); ok(has('DYNAMIS TIMERS') and has('Next Dynamis run') and has('Ready now') and has('no wait between runs') and has('Windurst: time left') and has('41:20') and not has('Nobody is inside'), 'a run is on')
+    for _ = 1, 10 do frame(nil, 0.5) end; ok(not has('41:20') and (has('41:15') or has('41:16')), 'counts down by itself')
+    hear('[WF:C]bm:1,dy_wait:255000,dyrun_windurst:1900,dyback_windurst:492,dyopen_jeuno:3'); hear('[WF:C]end'); frame(); ok(has('2d 22h 50m') and not has('Ready now') and not has('no wait') and has('closes in 8:12') and has('Jeuno opens again in') and has('0:03'), 'all of them')
+    for _ = 1, 8 do frame(nil, 0.5) end; ok(not has('Jeuno opens again'), 'gone when it is open'); ok(#wa.rows() >= 2 and not has('dyrun'), 'not among the currencies')
     cfg.tab = 'quests'; n0 = #cmds; for _ = 1, 150 do frame(nil, 0.2) end; ok(#cmds == n0, 'quiet on another tab'); cfg.tab = 'currency'
     wa.reset(); n0 = #cmds; for _ = 1, 200 do frame(nil, 0.2) end; ok(#cmds == n0 + 3 and cmds[#cmds] == '/say !wallet' and has('did not answer'), 'three tries on a server without it, the last one typed'); frame('##way_wallet_again'); frame(); ok(#cmds == n0 + 4, 'ask again')
     wa.reset(); cfg.wallet_on = false; cfg.tab = 'overview'; cfg.alert_miles = true
@@ -429,8 +436,8 @@ if drawf then
         CLOCK = CLOCK + 10; for i = 1, 150 do frame() end
     elseif SCENE == 'currency' then cfg.tab, cfg.wallet_on, win.search[1] = 'currency', true, ''; frame()
         local function hear(t) handlers.text_in({ message = '[WF:C]' .. t }) end
-        hear('bm:1200,rm:9,bronze:180,shell:0,byne:640,gil:1840220,cp:205402,is:9202,bseal:41,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('end')
-        hear('bm:1260,rm:14,bronze:212,shell:0,byne:640,bag_byne:100,gil:1843300,cp:205902,is:9202,valor:393,bseal:43,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('end')
+        hear('bm:1200,rm:9,bronze:180,shell:0,byne:640,gil:1840220,cp:205402,is:9202,bseal:41,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
+        hear('bm:1260,rm:14,bronze:212,shell:0,byne:640,bag_byne:100,gil:1843300,cp:205902,is:9202,valor:393,bseal:43,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
     elseif SCENE == 'stats' then SCROLL['##way_stats_1'] = tonumber(os.getenv('SCROLLED') or 0); cfg.tab, cfg.wallet_on, win.search[1] = 'stats', true, ''; frame(); STATS()
         cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
         cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()
