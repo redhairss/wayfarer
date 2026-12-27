@@ -33,6 +33,11 @@ S.C = {
 
 S.STATUS_NAME = { done = 'Completed', active = 'In progress', open = 'Available', locked = 'Locked', unknown = 'Untracked' }
 
+-- a colour for words on a picture (light ones, also where the rest is ink on paper)
+function S.over(k)
+    return S.on_picture and S.on_picture[k] or S.C[k]
+end
+
 function S.col(c, a)
     return imgui.GetColorU32({ c[1], c[2], c[3], a or c[4] or 1 })
 end
@@ -153,7 +158,7 @@ function S.banner(dl, name, x1, y1, x2, y2, r)
             S.col(S.C.bg2), S.col(S.C.bg2))
     end
     local mid = y1 + h * 0.35
-    dl:AddRectFilledMultiColor({ x1, mid }, { x2, y2 + 1 }, S.col(S.C.bg, 0), S.col(S.C.bg, 0), S.col(S.C.bg, 0.97), S.col(S.C.bg, 0.97))
+    dl:AddRectFilledMultiColor({ x1, mid }, { x2, y2 + 1 }, S.col(S.over('bg'), 0), S.col(S.over('bg'), 0), S.col(S.over('bg'), 0.97), S.col(S.over('bg'), 0.97))
 end
 
 function S.dot(dl, x, y, status, r)
@@ -271,11 +276,12 @@ function S.wrap(text, w)
 end
 
 -- the diamond emblem of the header (drawn, so it is sharp at any size)
-function S.emblem(dl, cx, cy, r)
-    dl:AddQuadFilled({ cx, cy - r }, { cx + r, cy }, { cx, cy + r }, { cx - r, cy }, S.col(S.C.accent, 0.25))
-    dl:AddQuad({ cx, cy - r }, { cx + r, cy }, { cx, cy + r }, { cx - r, cy }, S.col(S.C.accent), 1.5)
+function S.emblem(dl, cx, cy, r, a)
+    a = a or 1
+    dl:AddQuadFilled({ cx, cy - r }, { cx + r, cy }, { cx, cy + r }, { cx - r, cy }, S.col(S.C.accent, 0.25 * a))
+    dl:AddQuad({ cx, cy - r }, { cx + r, cy }, { cx, cy + r }, { cx - r, cy }, S.col(S.C.accent, a), 1.5)
     local q = r * 0.45
-    dl:AddQuadFilled({ cx, cy - q }, { cx + q, cy }, { cx, cy + q }, { cx - q, cy }, S.col({ 1, 1, 1, 0.9 }))
+    dl:AddQuadFilled({ cx, cy - q }, { cx + q, cy }, { cx, cy + q }, { cx - q, cy }, S.col({ 1, 1, 1, 0.9 * a }))
 end
 
 return S

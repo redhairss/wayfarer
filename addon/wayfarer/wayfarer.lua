@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.3.1'
+addon.version = '1.4.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -460,6 +460,7 @@ ashita.events.register('d3d_present', 'wayfarer_present', function()
     if S.quiet and os.clock() < S.quiet then
         return
     end
+    if S.follow then S.follow() end                              -- (the skin picked in Mistglass)
     for _, p in ipairs(PARTS) do
         if not broken[p[1]] then
             local ok, err = pcall(p[2])

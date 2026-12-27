@@ -241,7 +241,7 @@ local function header(dl, x, y, w)
     local sw = 300
     imgui.SetCursorScreenPos({ x + w - sw - 54, y + 17 })
     imgui.PushItemWidth(sw)
-    imgui.PushStyleColor(ImGuiCol_FrameBg, { 1, 1, 1, 0.06 })
+    imgui.PushStyleColor(ImGuiCol_FrameBg, S.paper and { 0.30, 0.17, 0.07, 0.14 } or { 1, 1, 1, 0.06 })
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
     imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 12, 4 })
     if imgui.InputTextWithHint then
@@ -568,9 +568,9 @@ local function detail(dl)
         local a = (tab == 'missions' or tab == 'quests') and db.area(tab == 'missions' and 'mission' or 'quest', W.cfg['area_' .. tab])
         S.banner(dl, a and a.banner or 'q_jeuno', x, y, x + w, y + 220, 8)
         local p = S.font('big')
-        dl:AddText({ x + 20, y + 150 }, S.col(S.C.text), a and a.name or 'Your story so far')
+        dl:AddText({ x + 20, y + 150 }, S.col(S.over('text')), a and a.name or 'Your story so far')
         S.unfont(p)
-        dl:AddText({ x + 22, y + 190 }, S.col(S.C.dim), 'Pick a quest or mission to read it.  Right-click one to pin it.')
+        dl:AddText({ x + 22, y + 190 }, S.col(S.over('dim')), 'Pick a quest or mission to read it.  Right-click one to pin it.')
         imgui.Dummy({ w, 230 })
         return
     end
@@ -581,24 +581,24 @@ local function detail(dl)
     local ps = S.font('small')
     local area = db.area(e.kind, e.area)
     local over = (area and area.name or '') .. (e.number and ('  -  ' .. e.number) or '')
-    dl:AddText({ x + 20, y + bh - 70 }, S.col(S.C.accent), over:upper())
+    dl:AddText({ x + 20, y + bh - 70 }, S.col(S.over('accent')), over:upper())
     S.unfont(ps)
     local p = S.font('title')
     local title = S.fit(e.name, w - 40)
-    dl:AddText({ x + 20, y + bh - 50 }, S.col(S.C.text), title)
+    dl:AddText({ x + 20, y + bh - 50 }, S.col(S.over('text')), title)
     S.unfont(p)
     local px = x + 20
     local py = y + bh - 18
     if s ~= 'unknown' or e.scripted ~= false then
-        px = px + S.pill(dl, px, py, S.STATUS_NAME[s], S.C[s], true) + 6
+        px = px + S.pill(dl, px, py, S.STATUS_NAME[s], S.over(s), true) + 6
     end
     if e.repeatable then
-        px = px + S.pill(dl, px, py, 'Repeatable', S.C.accent2) + 6
+        px = px + S.pill(dl, px, py, 'Repeatable', S.over('accent2')) + 6
     end
     if e.scripted == false and s == 'unknown' then
-        px = px + S.pill(dl, px, py, 'Not on this server', S.C.locked) + 6
+        px = px + S.pill(dl, px, py, 'Not on this server', S.over('locked')) + 6
     elseif e.src == 'server' then
-        px = px + S.pill(dl, px, py, 'Server data', S.C.faint) + 6
+        px = px + S.pill(dl, px, py, 'Server data', S.over('faint')) + 6
     end
     imgui.Dummy({ w, bh + 14 })
 
@@ -715,7 +715,7 @@ local function detail(dl)
     if note_for ~= e.key then
         note_for, note_buf[1] = e.key, W.cfg.notes[e.key] or ''
     end
-    imgui.PushStyleColor(ImGuiCol_FrameBg, { 1, 1, 1, 0.05 })
+    imgui.PushStyleColor(ImGuiCol_FrameBg, S.paper and { 0.30, 0.17, 0.07, 0.14 } or { 1, 1, 1, 0.05 })
     local typed
     if imgui.InputTextMultiline then
         typed = imgui.InputTextMultiline('##way_note', note_buf, 1000, { w - 16, 70 })
@@ -828,8 +828,15 @@ function W.draw()
     imgui.PushStyleColor(ImGuiCol_Border, { 0, 0, 0, 0 })
     imgui.PushStyleColor(ImGuiCol_ChildBg, { 0, 0, 0, 0 })
     imgui.PushStyleColor(ImGuiCol_ScrollbarBg, { 0, 0, 0, 0 })
-    imgui.PushStyleColor(ImGuiCol_ScrollbarGrab, { 1, 1, 1, 0.12 })
+    imgui.PushStyleColor(ImGuiCol_ScrollbarGrab, S.paper and { 0.30, 0.17, 0.07, 0.40 } or { 1, 1, 1, 0.12 })
     imgui.PushStyleColor(ImGuiCol_CheckMark, S.C.accent)
+    local paper = S.paper                                      -- (ink for ImGui's own words, on paper)
+    if paper then
+        imgui.PushStyleColor(ImGuiCol_Text, S.C.text)
+        imgui.PushStyleColor(ImGuiCol_TextDisabled, S.C.faint)
+        imgui.PushStyleColor(ImGuiCol_PopupBg, S.C.bg)
+        imgui.PushStyleColor(ImGuiCol_FrameBg, { 0.30, 0.17, 0.07, 0.18 })
+    end
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 })
     imgui.PushStyleVar(ImGuiStyleVar_ScrollbarSize, 8)
     local pushed = S.font('body')
@@ -884,7 +891,7 @@ function W.draw()
     imgui.End()
     S.unfont(pushed)
     imgui.PopStyleVar(2)
-    imgui.PopStyleColor(6)
+    imgui.PopStyleColor(paper and 10 or 6)
 end
 
 return W

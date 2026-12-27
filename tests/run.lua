@@ -10,6 +10,7 @@ io.open = function(p, m)
     p = fix(p):gsub('^/none/+%.%./server', function() return os.getenv('SERVER') end)
     if jmode == 'nojournal' and p:find('/journal/') then return nil end
     if look == 'classic' and p:find('/mistglass/') then return nil end
+    if p:find('mistglass/settings.json', 1, true) then return SKIN and { read = function() return SKIN end, close = function() end } or nil end
     if p:find('%.png$') or p:find('%.jpg$') then lastpic = p end
     return raw(p, m)
 end
@@ -20,6 +21,7 @@ T = function(t) return t end
 package.preload.common = function() return true end
 function string:args() local o = {} for w in self:gmatch('%S+') do o[#o + 1] = w end return o end
 local realclock = os.clock; SLOW = {}
+SKIN = os.getenv('SKIN') and '{ "skin": "' .. os.getenv('SKIN') .. '" }'
 local CLOCK = 100; os.clock = function() return CLOCK end
 local said, cmds, handlers, saved = {}, {}, {}, 0
 local realprint = print; print = function(s) said[#said + 1] = tostring(s) end
@@ -404,6 +406,33 @@ do
     cfg.tab = 'quests'; for _ = 1, 12 do frame(nil, 1) end; send({ 'kills:5001,nms:1,play:447360,job7:36010,brclears:1', 'boss=1=Duke Malvorath' }); frame(nil, 1); ok(al.count() == 0, 'each only once')
     cfg.alert_miles = false; n0 = #cmds; for _ = 1, 100 do frame(nil, 1) end; ok(#cmds == n0, 'switched off: nothing is asked'); send({ 'kills:10001' }); frame(nil, 1); ok(al.count() == 0, 'and no card'); cfg.alert_miles = true
     st.reset(); cfg.miles, cfg.miles_log, cfg.wallet_on, cfg.tab, win.open[1] = {}, {}, false, 'overview', true; frame()
+end
+-- the look follows the skin picked in Mistglass
+if look == 'mistglass' then
+    local S = require('core.style'); local pics = {}; local add = dl.AddImage
+    local pushed, popped, wide = 0, 0, 0
+    function dl:PushClipRect(a, b, c) pushed = pushed + 1; ok(a[1] == 0 and b[1] == D.x and c == false, 'free to the whole screen') end
+    function dl:PopClipRect() popped = popped + 1 end
+    dl.AddImage = function(t, id, a, b, u, v, c) pics[names[id]] = (pics[names[id]] or 0) + 1; ok(b[1] > a[1] and b[2] > a[2], 'a picture with a size'); ok(u[1] >= 0 and u[1] <= 1 and v[1] >= 0 and v[1] <= 1, 'inside its picture'); return add(t, id, a, b, u, v, c) end
+    local function used(what) for p in pairs(pics) do if p:find(what, 1, true) then return true end end return false end
+    local seen, before_skin = {}, SKIN; cfg.pins, cfg.tracker_on, win.open[1] = { key }, true, true
+    for _, id in ipairs({ 'dynamis', 'bastok', 'shadow', 'parchment', 'wyrm', 'sky', 'cathedral', 'startree' }) do
+        SKIN = '{ "size": 2, "skin": "' .. id .. '", "xp": {} }'; pics = {}; CLOCK = CLOCK + 2
+        for _, t in ipairs({ 'overview', 'quests', 'run', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do cfg.tab = t; frame() end
+        ok(S.skin() == id and used('skins/' .. id .. '/frame'), id .. ': its frame'); ok(used('skins/' .. id .. '/tab_on'), id .. ': its tabs')
+        for p in pairs(pics) do ok(not p:find('/skins/') or p:find('/skins/' .. id .. '/', 1, true), id .. ': nothing of another skin, ' .. p) end
+        local function light(c) return 0.30 * c[1] + 0.59 * c[2] + 0.11 * c[3] end
+        for _, k in ipairs({ 'text', 'dim', 'accent', 'accent2', 'done', 'open', 'active' }) do
+            ok(math.abs(light(S.C[k]) - light(S.C.bg)) > 0.28, id .. ': ' .. k .. ' can be read'); ok(math.abs(light(S.over(k)) - light(S.over('bg'))) > 0.28, id .. ': ' .. k .. ' on a picture')
+        end
+        ok(S.MARK:match('^#%x%x%x%x%x%x$'), id .. ': the marker'); seen[S.MARK .. S.C.bg[1] .. S.C.bg[3]] = true
+    end
+    local k = 0; for _ in pairs(seen) do k = k + 1 end; ok(k == 8, 'eight different looks'); ok(pushed > 0 and pushed == popped, 'clips closed')
+    SKIN = nil; CLOCK = CLOCK + 2; frame(); ok(S.skin() == 'startree', 'settings that cannot be read now change nothing')
+    SKIN = '{ "ski'; CLOCK = CLOCK + 2; frame(); ok(S.skin() == 'startree', 'nor do half-written ones')
+    SKIN = '{ "skin": "newone" }'; pics = {}; CLOCK = CLOCK + 2; frame(); ok(used('art/glass/frame_dark'), 'a skin nobody knows: the blue glass')
+    SKIN = '{ "skin": "glass" }'; pics = {}; CLOCK = CLOCK + 2; frame(); ok(used('art/glass/frame_dark') and not used('/skins/'), 'and back to the blue glass'); ok(S.C.bg[3] == 0.145 and not S.paper, 'with its colours')
+    dl.AddImage, dl.PushClipRect, dl.PopClipRect = nil, nil, nil; dl.AddImage = add; SKIN = before_skin; CLOCK = CLOCK + 2; cfg.tab = 'overview'; frame()
 end
 -- small screen
 win.guide(key); cfg.pins = { key }; D = { x = 1024, y = 768 }; cmd('/way places'); frame()

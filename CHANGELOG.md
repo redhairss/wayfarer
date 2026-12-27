@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+- New: Wayfarer follows your Mistglass skin. Pick one with `/mist skin` and the journal, tracker, quest arrow and cards change with it a moment later, in all nine skins. The painted ones need Mistglass 0.17.0 or later.
+- Without Mistglass, or with `/way look`, Wayfarer keeps its own classic look.
+
 ## 1.3.1
 - New: Dynamis timers on the CURRENCY tab: how long until your next run, how long a run has left, how long you can still go back in, and when an area opens again. Needs extra server files that aren't released yet; without them nothing changes.
 
