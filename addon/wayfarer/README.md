@@ -22,12 +22,18 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.4.1.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
+Download `wayfarer-1.5.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
 "vanacore_extra": ["/addon load wayfarer"],
 ```
+
+## Updates
+
+Shortly after you log in, Wayfarer looks on GitHub for a new version. If there is one, a card shows what's new: click **Update now** (or type `/way update`), and it installs it and starts again by itself. **Later** asks again next time, **Skip this one** waits for the version after it. Your pins, notes and settings stay. Only changed files are downloaded, each one is checked, and if something goes wrong the old version goes back. Turn the check off on the SETTINGS tab. Updating needs VanaCore.
+
+Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 
 ## Commands
 
@@ -40,6 +46,7 @@ To load it every time, close the launcher, open `config.json` in the XI Forever 
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |
 | `/way key <key or off>` | the key for the window (`^j` is Ctrl+J, `!j` is Alt+J) |
+| `/way update` | look for a new version, and install it when there is one |
 | `/way places` | put the windows back where they started |
 | `/way reload` | read the data again, and restart a part that stopped |
 

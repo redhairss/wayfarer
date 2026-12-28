@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+- New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type `/way update`. Your pins, notes and settings stay
+- New on the SETTINGS tab: a switch for that check, and a button to check right away
+
 ## 1.4.1
 - Fixed: Wayfarer stayed blue whatever skin you picked in Mistglass. It looked for Mistglass's settings in the wrong folder when VanaCore loads it, which is how XI: Forever Offline does it.
 

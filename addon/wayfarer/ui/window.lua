@@ -747,6 +747,8 @@ local OPTIONS = {
     { 'Steps' },
     { 'autotick', 'Tick steps by themselves', 'Talking to its NPC, reaching its zone, having its items, defeating its monsters.' },
     { 'autotick_say', 'Say so in chat', 'A line in chat for each step ticked that way.' },
+    { 'Updates' },
+    { 'update_check', 'Look for new versions', 'Once after you log in. You are asked before anything is installed. Needs VanaCore.' },
 }
 
 function settings_page()
@@ -785,6 +787,11 @@ function settings_page()
     if clicked then
         W.reset_places()
     end
+    local hit, uw = S.button('##way_check_update', 'Check for updates', x + bw + 10, y, S.C.accent2)
+    if hit and W.check_update then
+        W.check_update()
+    end
+    bw = bw + 10 + uw
     if S.has_skin then
         if S.button('##way_look', cfg.look == 'classic' and 'Use the Mistglass look' or 'Use the classic look', x + bw + 10, y, S.C.accent2) then
             cfg.look = cfg.look == 'classic' and 'mistglass' or 'classic'

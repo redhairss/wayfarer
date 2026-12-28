@@ -1,0 +1,325 @@
+{
+"version": "1.5.0",
+"notes": [
+"New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type `/way update`. Your pins, notes and settings stay",
+"New on the SETTINGS tab: a switch for that check, and a button to check right away"
+],
+"files": {
+"LICENSE": [
+35147,
+"8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+],
+"README.md": [
+5555,
+"360d358672223773df69dc5cef9a675779186269bb9386636414be486ebf1eb5"
+],
+"assets/banners/m_assault.jpg": [
+77651,
+"26dc7cfdabda0b9fcbf7a0aef3e63d796f04a4205c2b8636107ca4be507d41f3"
+],
+"assets/banners/m_cop.jpg": [
+62462,
+"e9651a81d6efc30ea6fb0b3d35fa53fb7d15dd3b45ada8a8bfbb37d6a81c1e9e"
+],
+"assets/banners/m_zilart.jpg": [
+59963,
+"c82e9ddc84a7cb340ab1e5158e7a121f69c9c538f09efcd58bfb9b2c9a2fd7b4"
+],
+"assets/banners/q_bastok.jpg": [
+80202,
+"0db67a7f9462ce9e34b1274a200c149d0f879408dde0c05565ae4a4bc36f7082"
+],
+"assets/banners/q_crystal_war.jpg": [
+95239,
+"dfbcb3c51fe9e1d3f523121f3cd23fd3b18861c0e3d91528e22aa95beac741c6"
+],
+"assets/banners/q_jeuno.jpg": [
+93446,
+"09da06fa86e874b4d309c82e1211b47fae08fb9de4b1e8597f804202445a1f73"
+],
+"assets/banners/q_other.jpg": [
+55556,
+"766cee7a11c07b0c0a72cf5cca9e014892062172f3ab1b7f5df786f54b3009c8"
+],
+"assets/banners/q_outlands.jpg": [
+82601,
+"da0b19f249462977f08c09b0f3788de55e70d27bc5145e06bd0ca1116e3d188f"
+],
+"assets/banners/q_sandoria.jpg": [
+79691,
+"e7f2d9a5da56ca57227965285cee0fb94c933f77970dc094fe47fa8e7c2e5f07"
+],
+"assets/banners/q_whitegate.jpg": [
+69083,
+"2d31611c3f50e83d9c530358784094de2d30682ed36850b354adf73afd992633"
+],
+"assets/banners/q_windurst.jpg": [
+73387,
+"446aded7937711e7b56e4f752bf1a2c427d8ecfb597dd7253473e50ac1d136c5"
+],
+"assets/banners/r_alzadaal.jpg": [
+68139,
+"b3ffb1dd6b5be01d34e999ac8e5f2fbdf39d23f796002848f86e68b10e727ccf"
+],
+"assets/banners/r_aragoneu.jpg": [
+93361,
+"c57acdb6eb1e6f5884c9f45ea305a842323c06088c7b08cb7aa0b95146b704cd"
+],
+"assets/banners/r_arrapago.jpg": [
+76237,
+"f5ed110c1dab48c844290c0cebb5b1785e149e1338320f215eb5ec73fefcb221"
+],
+"assets/banners/r_derfland.jpg": [
+100300,
+"1eb6e48cd783e2df8648972e16732291b2c2ed99021ddd273f830d138d03f395"
+],
+"assets/banners/r_dynamis.jpg": [
+68556,
+"8a2cb9495db06f84cffae05aa1402aba43762d3cdd69ecee7da2d605f96aea72"
+],
+"assets/banners/r_elshimo_lowlands.jpg": [
+76745,
+"18dbe95acfbbc63b1889c2645ae54de90e04356577fc1035ab710439f43b6f25"
+],
+"assets/banners/r_elshimo_uplands.jpg": [
+73297,
+"7e7a8df6e77b5a692d65caca3b90698b77c9314a4a462eb3829c4394ee8e3cb6"
+],
+"assets/banners/r_fauregandi.jpg": [
+80858,
+"7118ef974701c11ed6efccd2885e827cf1e1dde694d49abee437de73bd826831"
+],
+"assets/banners/r_gustaberg.jpg": [
+89394,
+"007ff9c2306f9591c2612cb329f533c51771550d2785c4dcc2ead02bcd743b0a"
+],
+"assets/banners/r_halvung.jpg": [
+72883,
+"6246e975744e7be3a9b861a3d298c91e02f31e05148614c64ef39cb225cb0fef"
+],
+"assets/banners/r_kolshushu.jpg": [
+57614,
+"c0dfd2aa2cbe3632444aef78645dd0d730d954689dbdf2878fa9d927fe80ce52"
+],
+"assets/banners/r_kuzotz.jpg": [
+62260,
+"9f3f8616f6be6ea844f192eb7e83b3457fec6162153d9e1af55c6b3d3fae53a4"
+],
+"assets/banners/r_li_telor.jpg": [
+60952,
+"8a9d3a3dbb8b01ffb0bf3632ba31d83ee6d61f48f60f753cbdf65491fa42bcaa"
+],
+"assets/banners/r_limbus.jpg": [
+91483,
+"ba67428dd7d092ef5afc74ec0f90f9a93a84f51850fed0b8a160969c7209cd55"
+],
+"assets/banners/r_lumoria.jpg": [
+66470,
+"cd87d527592387852771cf2b8969917990b8f4358916b578cc3dec987d6db637"
+],
+"assets/banners/r_mamool_ja_savage.jpg": [
+79506,
+"4348a0ffadc8c36673ca9fe35428d7ea3ba4c35a21a007c7a37dbfa176cc52d4"
+],
+"assets/banners/r_movalpolos.jpg": [
+82065,
+"fa51b6a5aff45e81cc6e1f8acffd77d8ae8e5ed2ba47957b93f0919eb97f7864"
+],
+"assets/banners/r_norvallen.jpg": [
+69390,
+"1f830f4e708c032bfafdff5a10ab7b14f439095d547856d2bc2dc78dc55d3ef2"
+],
+"assets/banners/r_promyvion.jpg": [
+77710,
+"773599847576baead07d596d1a0b9545f207833f49d08c0540ead5aa722f7df5"
+],
+"assets/banners/r_qufim_island.jpg": [
+75767,
+"94d176b8fa3b698e4efbf37212c9af3d1b1b00b8f507771a7f70fe6f4e0904c2"
+],
+"assets/banners/r_ronfaure.jpg": [
+118071,
+"dd836e96153d187b4e2543aadc6db74bed15596c6c59930720329d209d71533c"
+],
+"assets/banners/r_sarutabaruta.jpg": [
+89374,
+"1af243f791542a4d1905e576e4cfe8d281b9ef9a91e599d56796baf9ca36f849"
+],
+"assets/banners/r_tavnazian_archipelago.jpg": [
+69608,
+"cfe1e98bd52b87c52bb66b7a4376264c3341b121456e3a1111843c0a25035016"
+],
+"assets/banners/r_tavnazian_marquisate.jpg": [
+63759,
+"e7ab23053eec45e841f0047c7cf298c6633935f456acfa861407f35aecd7a6ec"
+],
+"assets/banners/r_tu_lia.jpg": [
+69271,
+"1787cb72677df7a6853eb1353f69c03bdea7d6cd522cfba2854b358adf9b2a53"
+],
+"assets/banners/r_valdeaunia.jpg": [
+86568,
+"5dd33e57d53c01155851cbe82dbd7c11fd371b77bf0648cb033c0e97324b5f61"
+],
+"assets/banners/r_vollbow.jpg": [
+69845,
+"9c78589993dcb48de8c51f8a5a9e4800cae280554a05e2d99005b091085a5eb4"
+],
+"assets/banners/r_west_aht_urhgan.jpg": [
+65947,
+"1dfbdbe4e8ce6c01d6da8c787e9b367ed4b29b3b4c97efa4da07e2f627f427da"
+],
+"assets/banners/r_zulkheim.jpg": [
+71038,
+"0aff5a195fd4276afc23291aca7b495102c9eaddca5d7a4a1577306d5302fc78"
+],
+"assets/fonts/GUST-texgyreadventor.txt": [
+203,
+"6e95b870feb63e04077c669c72906dff23d1de6db9818203351c06500db99c67"
+],
+"assets/fonts/texgyreadventor-regular.otf": [
+170364,
+"ee265c1c9728be9491c7f0d7fcdcb2f97bc35040a6dc1f9815265cee333e155b"
+],
+"cdata/npcs.lua": [
+28145,
+"5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
+],
+"cdata/routes.lua": [
+132508,
+"ef7a53b4bb432670a4b619c1829cd7f269db4580bc23b455fad06e6da6a411b0"
+],
+"cdata/server_quests.lua": [
+97225,
+"1ffa9d5cdfdfd1aa53ff36f942f7abc0421ed2a594587f312cdf5526328e9ea3"
+],
+"cdata/zone_levels.lua": [
+4844,
+"67ea8b1a4be0d2c4baa37c9624612ea5598eac339eeaad97ebf799a56d74271f"
+],
+"core/autotick.lua": [
+10187,
+"cf4e29ec9c2556c9528958224956bd9bd476ac714bc8d7d2a1cbe61b14da75db"
+],
+"core/bag.lua": [
+7022,
+"a656853d4f85448441c677579c9a817ca51d7240da3ea6a26bbf37ea145c03a4"
+],
+"core/camp.lua": [
+1658,
+"3ac050c2641cc0d720f745d84867b69760822eef6d663c7a19ad3a8992162018"
+],
+"core/db.lua": [
+17696,
+"1e13423bc4644957b1ed3d65505a8d60b07700bb23477075c9c7f9e269038d79"
+],
+"core/fame.lua": [
+5494,
+"7651bb560f0056f98647560d88df005c5c61272fab70d137e5ba23184df6092a"
+],
+"core/graph.lua": [
+10865,
+"ebb3c6fcbdedbcb3134e347e784070f0aa6a44c08fd50d3ed6e3d16340552cee"
+],
+"core/guide.lua": [
+12464,
+"21654fca568e73a89bd8f54495a537d0c4f2914fc75ede79d7bed1e0f7f5f63f"
+],
+"core/miles.lua": [
+4242,
+"7ad29ef1e3808c9b7b37aa7b039be0f1e196effe682fcd24c6c704585969134b"
+],
+"core/navmesh.lua": [
+15535,
+"df171dcd30b9d9779e57faa9fcd023bb60bab91410d4044f93a7f1d6016dcdb9"
+],
+"core/needs.lua": [
+13929,
+"023508b9f44ccb7c4eb741eda1a90140857670b77b0796afe177f37194e2e701"
+],
+"core/plan.lua": [
+7987,
+"2fdbc91e35106d42fbb3737f3591986548a1a46345548f5dda31706ee33551ac"
+],
+"core/route.lua": [
+8913,
+"84609653ae0ca1e7cb8f550edc6eff06581075af3fe2c83e68eeaab7f6cd23b9"
+],
+"core/skin.lua": [
+15879,
+"b7d74c46731f5b2457927e2c77643123b05523134d8e6190abad6afd8db4a6f5"
+],
+"core/state.lua": [
+6404,
+"8f1e1605c57450b3dbc6e336d17478a809f3ef8cdb5aa72554c7b38c824be5f2"
+],
+"core/stats.lua": [
+8069,
+"b2f10a4ad8659fab4f2b10c44e6427b2e5400184096e47c923110894a98c145d"
+],
+"core/style.lua": [
+10077,
+"1f6e9101ccbe5cc7943c1292ea6a0d29967f96849602db9901eee4dfc7478ac6"
+],
+"core/suggest.lua": [
+5509,
+"f5930e01724f9599ba0b6fb94ffa01e5a937cbb289f87bb9921a75b127710a7b"
+],
+"core/unlocks.lua": [
+9667,
+"a1b70798df4657136b84f59f6c7f56a19283ca1cfb48b6c9c3381bc014d95c70"
+],
+"core/update.lua": [
+14123,
+"8b1fabbfe3edc82a6c6dfd6ccfc6e14fabee98479e78c5f7d683fffe575fbb94"
+],
+"core/wallet.lua": [
+6099,
+"cee28b92c93f9d4344b2b8943453d084a8ee7dbe4f996fab7224b61a5f890f81"
+],
+"tools/build_npcs.py": [
+1766,
+"b815f54567f270d856c518cae2dbf35dce747022e07241c6aa72dd25b7d13280"
+],
+"tools/build_routes.py": [
+6783,
+"ab5aef49797d1ae8c74a612659f035569b45733446fa2c1cef06f9207c632437"
+],
+"tools/build_server_quests.py": [
+7486,
+"fc25ef682e23f1a8555174c4e270d1e31ced92cface3fea32944c1632248dda2"
+],
+"tools/build_zone_levels.py": [
+1796,
+"3b4f95f4c014b34acfa816125acd61f79cd0aedf47dfe1c481ab95f5941864b8"
+],
+"tools/measure_routes.lua": [
+2733,
+"3d8335d370ebe9e7c2d4ead902f56d872379b515432354590aa5c0e5cf9cd2c0"
+],
+"ui/alerts.lua": [
+6850,
+"7850b6f49f6c9db124de46b750ff82757c3f53268f580449fc50a9a03cb11738"
+],
+"ui/arrow.lua": [
+10545,
+"e93664f8fa1a62f0ebc2aaeac5a5c6525b5fb24aa4b6736e20e131bb75f58450"
+],
+"ui/pages.lua": [
+29721,
+"4b57a84f3f0a0ad513d37c81f185c22d4fa4cdca557407504c3fbbbc5432856b"
+],
+"ui/tracker.lua": [
+9724,
+"3c64c8960fe0a51baf80f1f5732f6a5928f4b0e6aa63d479f8725882a5a319a5"
+],
+"ui/window.lua": [
+35190,
+"fe826ed482ac9f68ae68d360e79fabfec329b140298a8c30baf31b94f80676f3"
+],
+"wayfarer.lua": [
+19088,
+"eb4928725a052506043b6e7e55a71025b99e6f2f1956f933dbb2e13c9e694001"
+]
+}
+}

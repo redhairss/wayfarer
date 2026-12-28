@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.4.1'
+addon.version = '1.5.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -19,6 +19,7 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way autotick       ticking steps by themselves (talking to the step's NPC, reaching a zone, having the items, kills)
   /way look           Mistglass's look or Wayfarer's own (seen after /addon reload wayfarer)
   /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
+  /way update         look for a new version, and install it when there is one
   /way places         put the windows back where they started
   /way reload         read the quest data again
 
@@ -53,6 +54,7 @@ local unlocks = require('core.unlocks')
 local wallet = require('core.wallet')
 local stats = require('core.stats')
 local miles = require('core.miles')
+local update = require('core.update')
 
 local defaults = T{
     tab = 'overview',
@@ -87,6 +89,9 @@ local defaults = T{
     miles = T{},             -- the milestones passed, and the ones that got a card (core/miles.lua)
     miles_log = T{},
     best = T{},              -- your biggest hits: { hit, shot, ws, spell } (core/stats.lua)
+    update_check = true,     -- look for a new version once you are in the game (core/update.lua)
+    update_skip = '',        -- the version you do not want
+    update_done = '',        -- just installed: said once after the reload
     run_on = false,          -- following the run (core/plan.lua)
     kills = T{},             -- counts for the steps that ask to defeat something
     notes = T{},
@@ -226,6 +231,7 @@ ashita.events.register('load', 'wayfarer_load', function()
         return AshitaCore:GetResourceManager():GetString('zones.names', id)
     end)
     window.on_change = save_soon
+    window.check_update = function() update.start(cfg, say, settings.save) end
     for _, p in ipairs(db.problems) do
         say('data: ' .. p)
     end
@@ -420,6 +426,8 @@ ashita.events.register('command', 'wayfarer_command', function(e)
             save_soon()
             say(cfg.key == '' and 'No key opens the window now.' or ('The window opens with ' .. cfg.key .. '.'))
         end
+    elseif sub == 'update' then
+        update.start(cfg, say, settings.save)
     elseif sub == 'places' then
         window.reset_places()
         say('Windows put back.')
@@ -430,7 +438,7 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         arrow.forget()
         say(string.format('%d quests and missions read%s.', #db.entries, db.journal_found and '' or ' (Journal data not found)'))
     else
-        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way reward <words>  |  /way run  |  /way key <key|off>  |  /way places  |  /way reload')
+        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way reward <words>  |  /way run  |  /way key <key|off>  |  /way places  |  /way update  |  /way reload')
     end
 end)
 
@@ -442,6 +450,10 @@ local PARTS = {
     { 'step ticking', function() autotick.update(window, zone_name, say) end },
     { 'arrow', function() arrow.draw(window, zone_name) end },
     { 'alerts', function() alerts.update(window); alerts.draw(window) end },
+    { 'updater', function()
+        update.background(cfg, state.loaded, say, settings.save)
+        update.draw(cfg, say, settings.save)
+    end },
     { 'milestones', function()
         if state.loaded and cfg.alert_miles ~= false then stats.background(cfg, tell_server) end
         if not stats.fresh then return end

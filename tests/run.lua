@@ -453,6 +453,64 @@ cmd('/way reload'); frame(); ok(win.open[1], 'reload')
 -- another character
 local p = cfg.pins; onset({}); ok(win.cfg.pins ~= p and #win.cfg.pins == 0, 'another character has their own pins'); local a = win.cfg.pins; onset({}); ok(win.cfg.pins ~= a, 'and no shared table')
 frame()
+-- the updater, with a pretend GitHub and a pretend disk
+do
+    local U, root = require('core.update'), S.addon_path; local cfg = win.cfg
+    ok(U.sha256('abc') == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'sha256')
+    for _, f in ipairs({ 'wayfarer.lua', 'assets/banners/m_cop.jpg' }) do
+        local h = raw(dir .. '/' .. f, 'rb'); local s = h:read('*a'); h:close(); local p = io.popen('sha256sum "' .. dir .. '/' .. f .. '"')
+        ok(p:read('*l'):sub(1, 64) == U.sha256(s), 'sha256 of ' .. f); p:close()
+    end
+    ok(U.newer('1.10.0', '1.9.9') and not U.newer('1.5.0', '1.5.0') and not U.newer('1.4.9', '1.5.0'), 'newer')
+    local main = raw(dir .. '/wayfarer.lua'):read('*a'); ok(not main:find('vana.', 1, true), 'the main file never says vana. (VanaCore would take it for another kind of add-on)')
+    local FILES, NET, RUNS, asked, RAN, LISTED, OLDLIST, LOCKED = {}, {}, {}, {}, {}, nil, nil, nil
+    local site, list_at = 'https://raw.githubusercontent.com/redhairss/wayfarer/v9.0.0/addon/wayfarer/', 'https://github.com/redhairss/wayfarer/releases/latest/download/files.json'
+    local open, sleep, sleepf = io.open, coroutine.sleep, coroutine.sleepf
+    io.open = function(p, m) if p:sub(1, #root) == root or p:sub(1, 4) == 'INST' then local s = FILES[p]; return s and { read = function() return s end, close = function() end } or nil end return open(p, m) end
+    vana = { log = function() end, paths = { install = 'INST' }, chat = { run = function(c) RAN[#RAN + 1] = c end },
+        json = { decode = function(s) if s == 'LIST' then return LISTED elseif s == 'OLD' then return OLDLIST end error('not json') end, encode = function(t) return 'WRITTEN' .. t.version end },
+        http = { get = function(url, o) asked[#asked + 1] = url; assert(o.strict); return { await = function() coroutine.yield(); if not NET[url] then error({ code = 'http', message = '404' }) end return { body = NET[url] } end } end },
+        async = function(f) RUNS[#RUNS + 1] = coroutine.create(f) end,
+        fs = { exists = function(p) return FILES[p] ~= nil end, create_dir = function() return true end, remove = function(p) local had = FILES[p] ~= nil; FILES[p] = nil; return had end,
+            write = function(p, d) if p == LOCKED then return nil, 'in use' end FILES[p] = d; return true end } }
+    coroutine.sleep = function() coroutine.yield() end; coroutine.sleepf = coroutine.sleep
+    local function run() for _ = 1, 200 do for i = #RUNS, 1, -1 do local fine, e = coroutine.resume(RUNS[i]); assert(fine, e); if coroutine.status(RUNS[i]) == 'dead' then table.remove(RUNS, i) end end frame() end ok(#RUNS == 0, 'tasks end') end
+    local function f(s) return { #s, U.sha256(s) } end
+    local function fresh()
+        FILES = { [root .. 'wayfarer.lua'] = 'old main', [root .. 'a.lua'] = 'old a', [root .. 'same.lua'] = 'same', [root .. 'gone.lua'] = 'gone', [root .. 'files.json'] = 'OLD' }
+        OLDLIST = { version = addon.version, files = { ['wayfarer.lua'] = f('old main'), ['a.lua'] = f('old a'), ['same.lua'] = f('same'), ['gone.lua'] = f('gone') } }
+        LISTED = { version = '9.0.0', notes = { 'New things' }, files = { ['wayfarer.lua'] = f('new main'), ['a.lua'] = f('new a'), ['same.lua'] = f('same'), ['b/new.lua'] = f('new b') } }
+        NET = { [list_at] = 'LIST', [site .. 'wayfarer.lua'] = 'new main', [site .. 'a.lua'] = 'new a', [site .. 'b/new.lua'] = 'new b' }
+        U.state, U.found, U.shown, LOCKED, asked, RAN = 'idle', nil, false, nil, {}, {}; cfg.update_skip, cfg.update_done = '', ''
+    end
+    local function untouched(what) ok(FILES[root .. 'wayfarer.lua'] == 'old main' and FILES[root .. 'a.lua'] == 'old a' and not FILES[root .. 'b\\new.lua'] and FILES[root .. 'gone.lua'] == 'gone' and FILES[root .. 'files.json'] == 'OLD' and #RAN == 0, what) end
+    local function say(t) said[#said + 1] = t end
+    local function look_(asked_) U.check(cfg, say, asked_); run() end
+    package.loaded['core.update'] = nil; local real = U; U = require('core.update'); fresh()      -- (one that has not looked yet)
+    CLOCK = CLOCK + 20; U.background(cfg, false, say, function() end); CLOCK = CLOCK + 20; U.background(cfg, false, say, function() end); ok(#asked == 0, 'not before you are in the game')
+    U.background(cfg, true, say, function() end); ok(#RUNS == 0, 'not at once'); CLOCK = CLOCK + 11; U.background(cfg, true, say, function() end); run(); U.background(cfg, true, say, function() end); run()
+    ok(#asked == 1 and U.shown and U.state == 'found', 'it looks once by itself'); untouched('nothing before you say so')
+    package.loaded['core.update'] = nil; U = require('core.update'); fresh(); cfg.update_check, cfg.update_done = false, addon.version
+    U.background(cfg, true, say, function() end); CLOCK = CLOCK + 11; U.background(cfg, true, say, function() end); run()
+    ok(#asked == 0 and cfg.update_done == '' and said[#said] == 'updated to ' .. addon.version .. '.', 'turned off: it does not look; the update is told once'); cfg.update_check = true
+    package.loaded['core.update'] = real; U = real
+    fresh(); look_(); ok(has('Wayfarer 9.0.0') and has('New things') and ids['##way_up_now'], 'the card'); frame('##way_up_later'); ok(not U.shown, 'Later')
+    U.shown = true; frame('##way_up_now'); ok(U.state == 'working', 'Update now'); run()
+    ok(FILES[root .. 'wayfarer.lua'] == 'new main' and FILES[root .. 'a.lua'] == 'new a' and FILES[root .. 'b\\new.lua'] == 'new b' and FILES[root .. 'same.lua'] == 'same' and not FILES[root .. 'gone.lua'], 'the new files are in')
+    ok(FILES[root .. 'files.json'] == 'WRITTEN9.0.0' and #asked == 4 and RAN[1] == '/addon reload wayfarer' and #RAN == 1 and cfg.update_done == '9.0.0', 'only what changed, then a reload')
+    for p in pairs(FILES) do ok(p:sub(1, 4) ~= 'INST', 'left over: ' .. p) end
+    fresh(); NET[site .. 'a.lua'] = 'nEw a'; look_(); cmd('/way update'); run(); ok(U.state == 'failed' and has('The update stopped.'), 'a wrong file stops it'); untouched('a wrong file changes nothing')
+    NET[site .. 'a.lua'] = 'new a'; frame('##way_up_now'); run(); ok(FILES[root .. 'a.lua'] == 'new a' and U.state == 'done', 'trying again')
+    fresh(); LOCKED = root .. 'wayfarer.lua'; look_(); cmd('/way update'); run(); ok(U.state == 'failed', 'locked'); untouched('the last file is locked: all back')
+    fresh(); FILES[root .. 'files.json'] = nil; look_(); cmd('/way update'); run(); ok(#asked == 4 and U.state == 'done', 'no list here: files are compared')
+    for _, bad in ipairs({ '../x.lua', 'a/../../x', '/x', 'C:/x', 'a\\x', 'files.json', 'a//b' }) do fresh(); LISTED.files[bad] = f('x'); look_(); ok(not U.shown and U.state == 'idle', 'refused: ' .. bad) end
+    fresh(); LISTED.version = addon.version; cmd('/way update'); run(); ok(not U.shown and said[#said]:find('you have the newest version', 1, true), 'nothing new')
+    fresh(); NET = {}; look_(); ok(not U.shown and U.state == 'idle', 'offline')
+    fresh(); look_(); frame('##way_up_skip'); ok(not U.shown and cfg.update_skip == '9.0.0', 'skip'); U.state = 'idle'; look_(); ok(not U.shown, 'skipped'); look_(true); ok(U.shown, 'asked for after all')
+    fresh(); cfg.tab, win.open[1], win.search[1] = 'settings', true, ''; frame('##way_check_update'); run(); ok(U.shown, 'the button on the SETTINGS tab'); frame('Look for new versions##way_set_update_check'); ok(cfg.update_check == false, 'the switch'); cfg.update_check = true
+    fresh(); vana = nil; cmd('/way update'); ok(said[#said]:find('updates need VanaCore', 1, true), 'without VanaCore it says so')
+    fresh(); io.open, coroutine.sleep, coroutine.sleepf = open, sleep, sleepf; frame()
+end
 -- pictures
 if drawf then
     SCENE = os.getenv('TAB') or ''
@@ -478,6 +536,7 @@ if drawf then
     elseif SCENE == 'stats' then SCROLL['##way_stats_1'] = tonumber(os.getenv('SCROLLED') or 0); cfg.tab, cfg.wallet_on, win.search[1] = 'stats', true, ''; frame(); STATS()
         cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
         cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()
+    elseif SCENE == 'update' then cfg.tab = 'settings'; local U = require('core.update'); U.shown, U.state, U.found = true, os.getenv('STATE') or 'found', { version = '1.6.0', notes = { 'New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type /way update. Your pins, notes and settings stay', 'Fixed: a short one' } }; U.note, U.part = 'Fetching 3 of 7', 0.4
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else win.select('q:sandoria:2'); cfg.area_quests = 'sandoria' end
     draw_on = true; frame(); drawf:close()
 end
