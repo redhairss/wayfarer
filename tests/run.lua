@@ -432,6 +432,14 @@ if look == 'mistglass' then
     SKIN = '{ "ski'; CLOCK = CLOCK + 2; frame(); ok(S.skin() == 'startree', 'nor do half-written ones')
     SKIN = '{ "skin": "newone" }'; pics = {}; CLOCK = CLOCK + 2; frame(); ok(used('art/glass/frame_dark'), 'a skin nobody knows: the blue glass')
     SKIN = '{ "skin": "glass" }'; pics = {}; CLOCK = CLOCK + 2; frame(); ok(used('art/glass/frame_dark') and not used('/skins/'), 'and back to the blue glass'); ok(S.C.bg[3] == 0.145 and not S.paper, 'with its colours')
+    -- where the game really keeps it: VanaCore loads Ashita addons from VanaCore\addons\ashita, plain Ashita from Ashita\addons
+    do local K, open, there = require('core.skin'), io.open, 'C:\\XI\\VanaCore\\settings\\addons\\mistglass\\settings.json'
+        for _, home in ipairs({ 'C:\\XI\\VanaCore\\addons\\ashita\\wayfarer\\', 'C:\\XI\\Ashita\\addons\\wayfarer\\', 'C:\\XI\\VanaCore\\addons\\ashita\\wayfarer' }) do
+            io.open = function (f) if f == there then return { read = function () return '{ "skin": "wyrm" }' end, close = function () end } end end
+            local got = K.picked(home); io.open = open; ok(got == 'wyrm', 'the skin is found from ' .. home)
+        end
+        io.open = function () end; local got = K.picked('C:\\XI\\VanaCore\\addons\\ashita\\wayfarer\\'); io.open = open; ok(got == nil, 'no settings, no skin')
+    end
     dl.AddImage, dl.PushClipRect, dl.PopClipRect = nil, nil, nil; dl.AddImage = add; SKIN = before_skin; CLOCK = CLOCK + 2; cfg.tab = 'overview'; frame()
 end
 -- small screen

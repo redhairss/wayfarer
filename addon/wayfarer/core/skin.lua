@@ -46,10 +46,17 @@ local PICTURE = { bg = { 0.110, 0.065, 0.030, 0.96 }, text = { 1.0, 0.96, 0.88, 
     active = { 1.0, 0.82, 0.42, 1 }, accent2 = { 0.60, 0.86, 0.98, 1 }, open = { 0.60, 0.86, 0.98, 1 }, done = { 0.60, 0.94, 0.66, 1 }, locked = { 0.74, 0.67, 0.58, 1 }, unknown = { 0.74, 0.67, 0.58, 1 } }
 
 -- the skin picked in Mistglass, from its settings (nil: can't tell now, so nothing changes)
+-- VanaCore loads Ashita addons from VanaCore\addons\ashita, plain Ashita from Ashita\addons: look up from here until it's found
+local found = nil
 function K.picked(addon_path)
-    local root = addon_path:gsub('[\\/]+$', ''):match('^(.*[\\/])[^\\/]+[\\/]+[^\\/]+[\\/]+[^\\/]+$')
-    local f = root and io.open(root .. 'VanaCore\\settings\\addons\\mistglass\\settings.json', 'rb')
-    if not f then return nil end
+    local f = found and io.open(found, 'rb')
+    local up = addon_path:gsub('[\\/]+$', '')
+    while not f do
+        up = up:match('^(.*[^\\/])[\\/]+[^\\/]+$')
+        if not up then return nil end
+        found = up .. '\\VanaCore\\settings\\addons\\mistglass\\settings.json'
+        f = io.open(found, 'rb')
+    end
     local s = f:read('*a')
     f:close()
     return s and s:match('"skin"%s*:%s*"(%w+)"')

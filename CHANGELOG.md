@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- Fixed: Wayfarer stayed blue whatever skin you picked in Mistglass. It looked for Mistglass's settings in the wrong folder when VanaCore loads it, which is how XI: Forever Offline does it.
+
 ## 1.4.0
 - New: Wayfarer follows your Mistglass skin. Pick one with `/mist skin` and the journal, tracker, quest arrow and cards change with it a moment later, in all nine skins. The painted ones need Mistglass 0.17.0 or later.
 - Without Mistglass, or with `/way look`, Wayfarer keeps its own classic look.
