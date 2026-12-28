@@ -91,6 +91,52 @@ end
 -----------------------------------
 -- RUN
 -----------------------------------
+-- the quick trip: what is offered (core/quick.lua). Returns true while it has the page
+local quick = require('core.quick')
+local function offer(win, w, h)
+    local st = quick.state
+    if st == 'none' or quick.on(win.cfg) then return false end
+    local x, y = imgui.GetCursorScreenPos()
+    local dl = imgui.GetWindowDrawList()
+    local n = #quick.list
+    local head = st == 'working' and 'Looking for short quests near you...'
+        or st == 'wait' and 'Still reading your quests and bags. Try again in a moment.'
+        or st == 'no steps' and 'This needs the walkthroughs of the Journal add-on.'
+        or n == 0 and string.format('Nothing near you fits in %d minutes.', quick.asked)
+        or string.format('%s, about %d minutes', n == 1 and '1 quest' or n .. ' quests', math.max(1, math.ceil(quick.minutes)))
+    put(dl, x, y, S.C.text, head, 'title')
+    imgui.SetCursorScreenPos({ x, y + 34 })
+    if st == 'ready' then
+        wrapped(S.C.dim, n == 0 and 'Try a longer trip, or another city. Only quests you can take now, with the items you carry and at your level, are counted.'
+            or 'You can take these now and carry what they need. The time is a guess: walking, talking and a few fights. Your own pins are kept and come back afterwards.')
+        imgui.Dummy({ 1, 6 })
+    end
+    for _, c in ipairs(quick.list) do
+        local rx, ry, rw, hit = row(dl, '##way_quick_' .. c.e.key, 44)
+        S.dot(dl, rx + 12, ry + 14, db.status(c.e, win.ctx.level))
+        put(dl, rx + 28, ry + 4, S.C.text, fit(c.e.name, rw - 180))
+        put(dl, rx + 28, ry + 24, S.C.dim, fit((c.e.npc or '') .. ((c.e.zone or '') ~= '' and ', ' .. c.e.zone or '') .. ((c.e.reward or '') ~= '' and '  -  ' .. c.e.reward or ''), rw - 180, 'small'), 'small')
+        put(dl, rx + rw - 140, ry + 14, S.C.faint, string.format('alone %d min', math.max(1, math.ceil(c.alone))), 'small')
+        if hit then win.select(c.e.key) end
+    end
+    imgui.Dummy({ 1, 8 })
+    local bx, by = imgui.GetCursorScreenPos()
+    if n > 0 then
+        local go, gw = S.button('##way_quick_go', 'Start this trip', bx, by, S.C.accent)
+        bx = bx + gw + 10
+        if go then quick.go(win, win.zone_name) return true end
+    end
+    if st ~= 'working' then
+        for _, m in ipairs({ 15, 30, 60 }) do
+            local hit, mw = S.button('##way_quick_m' .. m, m .. ' minutes', bx, by, m == quick.asked and S.C.accent2 or S.C.dim)
+            bx = bx + mw + 6
+            if hit then quick.start(win, m, win.zone_name) end
+        end
+    end
+    if S.button('##way_quick_no', 'Not now', bx + 4, by, S.C.dim) then quick.reset() end
+    return true
+end
+
 local function yalms(d)                                        -- (5 yalms a second on foot)
     local m = math.floor(d / 300 + 0.5)
     return m < 1 and 'close by' or ('about ' .. m .. ' min')
@@ -100,9 +146,18 @@ function P.run(win, w, h)
     local cfg, ctx = win.cfg, win.ctx
     local x, y = imgui.GetCursorScreenPos()
     local dl = imgui.GetWindowDrawList()
+    if offer(win, w, h) then return end
+    if quick.on(cfg) then
+        if S.button('##way_quick_end', 'End the quick trip', x + w - 176, y, S.C.accent2, 170) then quick.stop(win) return end
+    elseif S.button('##way_quick', 'Plan a quick trip', x + w - 176, y, S.C.accent2, 170) then
+        quick.start(win, 15, win.zone_name)
+        return
+    end
+    imgui.SetCursorScreenPos({ x, y })
     if #cfg.pins == 0 then
+        imgui.Dummy({ 1, 34 })
         text(S.C.text, 'Pin the quests you want to do together, then plan them as one trip.')
-        wrapped(S.C.dim, 'Right-click a quest in the QUESTS tab to pin it (up to 8). This page then puts all their stops in a short order and lists the items they need.')
+        wrapped(S.C.dim, 'Right-click a quest in the QUESTS tab and pick Pin to tracker (up to 8). This page then puts all their stops in a short order and lists the items they need.')
         return
     end
     local cur = plan.current(cfg, ctx.level)
@@ -303,7 +358,8 @@ function P.unlocks(win, w, h)
             put(d2, cx + 8, ry + 24, S.C[q.s] or S.C.dim, S.STATUS_NAME[q.s], 'small')
             if hot then imgui.SetTooltip(q.e.name .. ((q.e.reward and q.e.reward ~= '') and ('\nReward: ' .. q.e.reward) or '')) end
         end
-        imgui.SetCursorScreenPos({ rx, ry + 50 })
+        imgui.SetCursorScreenPos({ rx, ry + 46 })
+        imgui.Dummy({ 1, 0 })                                 -- (the page ends with an item, or ImGui can't tell how long it is)
     end
     imgui.EndChild()
 end
@@ -394,17 +450,6 @@ end
 function P.currency(win, w, h)
     local cfg = win.cfg
     local x, y = imgui.GetCursorScreenPos()
-    if not cfg.wallet_on then
-        text(S.C.text, 'See everything you have earned in one place: marks, Dynamis coins, gil, points, seals and crystals.')
-        wrapped(S.C.dim, 'The game does not tell all of this, so Wayfarer has to ask the server while this tab is open. It works on an XI: Forever Offline server that has the !wallet command.')
-        local _, by = imgui.GetCursorScreenPos()
-        if S.button('##way_wallet', 'Show my currencies', x, by + 8, S.C.accent) then
-            cfg.wallet_on = true
-            wallet.reset()
-            win.changed()
-        end
-        return
-    end
     wallet.look(cfg, win.send)
     if wallet.have == nil then
         if wallet.none() then
@@ -498,17 +543,6 @@ end
 function P.stats(win, w, h)
     local cfg = win.cfg
     local x, y = imgui.GetCursorScreenPos()
-    if not cfg.wallet_on then
-        text(S.C.text, 'Your character in numbers: play time, monsters defeated, notorious monsters, Boss Rush, biggest hits and more.')
-        wrapped(S.C.dim, 'Wayfarer has to ask the server for most of this while this tab is open. It works on an XI: Forever Offline server that has the !lifestats command.')
-        local _, by = imgui.GetCursorScreenPos()
-        if S.button('##way_stats', 'Show my stats', x, by + 8, S.C.accent) then
-            cfg.wallet_on = true
-            stats.reset()
-            win.changed()
-        end
-        return
-    end
     stats.look(cfg, win.send)
     local v = stats.have
     if v == nil then

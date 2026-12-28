@@ -1,8 +1,11 @@
 {
-"version": "1.5.0",
+"version": "1.6.0",
 "notes": [
-"New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type `/way update`. Your pins, notes and settings stay",
-"New on the SETTINGS tab: a switch for that check, and a button to check right away"
+"New: a quick trip. Pick 15, 30 or 60 minutes and Wayfarer finds short quests near you that you can do now, and plans the way",
+"New: drag quests up and down in the tracker",
+"New: right-click a quest or mission, in the lists or the tracker, for a small menu: pin, guide me, open, move to the top",
+"New: the small arrow on the tracker folds the steps away, and the tracker's width can be set",
+"New: a button and a menu line that go straight to your own note on a quest"
 ],
 "files": {
 "LICENSE": [
@@ -10,8 +13,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-5555,
-"360d358672223773df69dc5cef9a675779186269bb9386636414be486ebf1eb5"
+6454,
+"5cb0e3480cea7dbcc23e7eaa6bc7c5d97c653077b3aa528a276a6408e4b74c4d"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -238,8 +241,12 @@
 "023508b9f44ccb7c4eb741eda1a90140857670b77b0796afe177f37194e2e701"
 ],
 "core/plan.lua": [
-7987,
-"2fdbc91e35106d42fbb3737f3591986548a1a46345548f5dda31706ee33551ac"
+8309,
+"cd96b889295dcffb35c51b847a0f450b1b872e38675bd33efabcddb144d0b172"
+],
+"core/quick.lua": [
+9053,
+"0a379ed2cd87a8055caa02314200481f9e7188863ad0a0f5b695af16a1971b9a"
 ],
 "core/route.lua": [
 8913,
@@ -305,21 +312,25 @@
 10545,
 "e93664f8fa1a62f0ebc2aaeac5a5c6525b5fb24aa4b6736e20e131bb75f58450"
 ],
+"ui/menu.lua": [
+3672,
+"aee7a31e0d13f605d92e6aca229fabd7c785a8a3775f5d897c38904b1fd1304c"
+],
 "ui/pages.lua": [
-29721,
-"4b57a84f3f0a0ad513d37c81f185c22d4fa4cdca557407504c3fbbbc5432856b"
+31733,
+"ccfd20d63ce2b1354a238b0f27f0cae25ce36c1772f87f566d2338d450ada885"
 ],
 "ui/tracker.lua": [
-9724,
-"3c64c8960fe0a51baf80f1f5732f6a5928f4b0e6aa63d479f8725882a5a319a5"
+12823,
+"6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
 ],
 "ui/window.lua": [
-35190,
-"fe826ed482ac9f68ae68d360e79fabfec329b140298a8c30baf31b94f80676f3"
+40806,
+"ddf1737a40aa588465525896f5e4351df8ac133af8adc14d18d35afb14f61281"
 ],
 "wayfarer.lua": [
-19088,
-"eb4928725a052506043b6e7e55a71025b99e6f2f1956f933dbb2e13c9e694001"
+20904,
+"8e20f0f4aac635e53c28a5df1fd30dd27961d4a5b34948a83d16bb75d27461f8"
 ]
 }
 }

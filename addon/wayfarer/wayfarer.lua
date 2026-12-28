@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.5.0'
+addon.version = '1.6.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -11,13 +11,14 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way tracker        show or hide the on-screen tracker
   /way alerts         turn the "in progress here" / "quest nearby" cards on or off
   /way find <words>   open the window searching for <words>
+  /way quick <min>    find a trip of short quests near you (again: end it)
   /way run            plan your pinned quests as one trip and follow it (again: stop)
   /way reward <words> the quests that give it
   /way guide          show or hide the quest arrow ("Guide me" on a quest picks which one it follows)
   /way guide mark     the light and name tag over the NPC on or off
   /way guide line     the line on the ground to walk along on or off
   /way autotick       ticking steps by themselves (talking to the step's NPC, reaching a zone, having the items, kills)
-  /way look           Mistglass's look or Wayfarer's own (seen after /addon reload wayfarer)
+  /way look           Mistglass's look or Wayfarer's own (it starts again to change)
   /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
   /way update         look for a new version, and install it when there is one
   /way places         put the windows back where they started
@@ -42,6 +43,8 @@ local window = require('ui.window')
 local tracker = require('ui.tracker')
 local alerts = require('ui.alerts')
 local arrow = require('ui.arrow')
+local menu = require('ui.menu')
+local quick = require('core.quick')
 local autotick = require('core.autotick')
 local camp = require('core.camp')
 local bag = require('core.bag')
@@ -61,9 +64,15 @@ local defaults = T{
     filter = 'all',
     selected = '',
     pins = T{},
+    parked = T{},            -- your own pins while a quick trip is on (core/quick.lua)
+    trip = T{},              -- the quests of that trip
     ticks = T{},
     all_eras = false,
     tracker_on = true,
+    tracker_small = false,   -- the tracker shows only the names
+    tracker_w = 320,
+    unpin_done = true,       -- what is finished leaves the tracker
+    reopen = false,          -- started again from the SETTINGS tab: open the window there
     look = 'mistglass',      -- or 'classic' (/way look)
     alerts_on = true,
     alert_miles = true,      -- a card for each milestone (core/miles.lua)
@@ -131,6 +140,7 @@ local function use(s)
     window.version = window.version + 1
     bag.reset()
     plan.reset()
+    quick.reset()
     suggest.reset()
     wallet.reset()
     stats.reset()
@@ -157,6 +167,19 @@ local function bind_key()
     end
 end
 
+local function set_key(key)
+    cfg.key = key
+    bind_key()
+    save_soon()
+    say(key == '' and 'No key opens the window now.' or ('The window opens with ' .. window.key_name(key) .. '.'))
+end
+
+local function restart()                      -- (for the look: it is read as the add-on starts)
+    cfg.reopen = window.open[1]
+    settings.save()
+    AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload wayfarer')
+end
+
 local function zone_name(id)
     if id == nil then
         return nil
@@ -172,11 +195,13 @@ end
 
 local function read_data()
     db.load(S.addon_path, AshitaCore:GetInstallPath())
+    db.counted = nil
     db.index_names()
     needs.learn(db.entries)
     unlocks.reset()
     suggest.reset()
     plan.reset()
+    quick.reset()
 end
 
 local function read_game()
@@ -231,6 +256,13 @@ ashita.events.register('load', 'wayfarer_load', function()
         return AshitaCore:GetResourceManager():GetString('zones.names', id)
     end)
     window.on_change = save_soon
+    window.say = say
+    window.set_key = set_key
+    window.restart = restart
+    if cfg.reopen then
+        cfg.reopen, window.open[1] = false, true
+        save_soon()
+    end
     window.check_update = function() update.start(cfg, say, settings.save) end
     for _, p in ipairs(db.problems) do
         say('data: ' .. p)
@@ -368,8 +400,7 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         save_soon()
     elseif sub == 'look' then
         cfg.look = (cfg.look == 'classic') and 'mistglass' or 'classic'
-        settings.save()
-        say('Look: ' .. cfg.look .. '. Type /addon reload wayfarer to see it.')
+        restart()
     elseif sub == 'find' then
         window.search[1], window.scope = table.concat(args, ' ', 3), 'all'
         cfg.tab = 'quests'
@@ -382,7 +413,7 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         window.changed()
     elseif sub == 'run' then
         if #cfg.pins == 0 then
-            say('Pin some quests first (right-click one in the QUESTS tab).')
+            say('Pin some quests first: right-click one in the QUESTS tab.')
         else
             cfg.run_on = not cfg.run_on
             if cfg.run_on then
@@ -390,6 +421,15 @@ ashita.events.register('command', 'wayfarer_command', function(e)
                 plan.start(window, zone_name)
             end
             say(cfg.run_on and 'Following your run: the arrow goes to each stop in turn.' or 'Stopped following the run.')
+            window.changed()
+        end
+    elseif sub == 'quick' then
+        if quick.on(cfg) then
+            quick.stop(window)
+            say('Quick trip ended. Your own pins are back.')
+        else
+            quick.start(window, math.max(5, math.min(120, math.floor(tonumber(args[3]) or 15))), zone_name)
+            cfg.tab, window.search[1], window.open[1] = 'run', '', true
             window.changed()
         end
     elseif sub == 'guide' then
@@ -421,10 +461,7 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         elseif not key:match('^[%^!@#+]*%w+$') then
             say('That is not a key I can use. Example: /way key ^j')
         else
-            cfg.key = key:lower() == 'off' and '' or key
-            bind_key()
-            save_soon()
-            say(cfg.key == '' and 'No key opens the window now.' or ('The window opens with ' .. cfg.key .. '.'))
+            set_key(key:lower() == 'off' and '' or key)
         end
     elseif sub == 'update' then
         update.start(cfg, say, settings.save)
@@ -438,16 +475,24 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         arrow.forget()
         say(string.format('%d quests and missions read%s.', #db.entries, db.journal_found and '' or ' (Journal data not found)'))
     else
-        say('/way  |  /way tracker  |  /way alerts  |  /way guide [line|mark|debug]  |  /way autotick  |  /way find <words>  |  /way reward <words>  |  /way run  |  /way key <key|off>  |  /way places  |  /way update  |  /way reload')
+        if sub ~= 'help' then say('There is no /way ' .. sub .. '. These work:') end
+        for _, line in ipairs({
+            '/way opens the window. /way find WORDS searches, /way reward WORDS looks in the rewards.',
+            '/way run plans your pinned quests as one trip. /way quick 15 finds a trip of 15 minutes, again ends it.',
+            'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick',
+            '/way key ^j sets the key (^ is Ctrl, ! is Alt), /way key off takes it away.',
+            '/way look, /way places (windows back), /way update, /way reload' }) do say(line) end
     end
 end)
 
 local PARTS = {
     { 'item reading', function() bag.update() end },
+    { 'quick trip', function() quick.update(window) end },
     { 'run planner', function() plan.update(window, zone_name) end },
     { 'window', function() window.draw() end },
     { 'tracker', function() tracker.draw(window) end },
     { 'step ticking', function() autotick.update(window, zone_name, say) end },
+    { 'menu', function() menu.draw(window) end },
     { 'arrow', function() arrow.draw(window, zone_name) end },
     { 'alerts', function() alerts.update(window); alerts.draw(window) end },
     { 'updater', function()

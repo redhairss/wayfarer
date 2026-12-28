@@ -3,13 +3,15 @@ Wayfarer - ui/tracker.lua
 The pinned quests and missions on screen, as a YunaUI-style piece: name, status and the step you are on.
 Above them, the Camp Training task (core/camp.lua): kills in this leveling area, with a bar.
 Drag it by its header. Click a name to open it in the window; click the box beside a step to tick it.
+Drag a name up or down to move it. Right-click a name for more (ui/menu.lua); the small arrow at the top folds the steps away.
 ]]
 
 local imgui = require('imgui')
 local S = require('core.style')
 local db = require('core.db')
+local menu = require('ui.menu')
 
-local T = {}
+local T = { drag = nil }                                      -- drag: { key, y = where the mouse went down, on = moved far enough }
 
 -- the camp page: "Camp  Valkurm Dunes  Lv.15-19", then a bar per group of monsters
 function T.camp(dl, win, w)
@@ -52,6 +54,32 @@ function T.camp(dl, win, w)
     imgui.Dummy({ 1, 8 })
 end
 
+-- where the held name would go: a line there, and there it goes when the button is let go
+function T.drop(dl, win, rows, x1, x2)
+    local d = T.drag
+    if d == nil then return end
+    local from = win.pinned(d.key)
+    if d.on and from and #rows > 1 then
+        local _, mouse = imgui.GetMousePos()
+        local _, bottom = imgui.GetCursorScreenPos()
+        local to = 1                                           -- (in front of this one)
+        for n, r in ipairs(rows) do
+            local below = rows[n + 1] and rows[n + 1].y or bottom
+            if mouse > (r.y + below) / 2 then to = n + 1 end
+        end
+        local ly = (rows[to] and rows[to].y or bottom) - 3
+        dl:AddLine({ x1, ly }, { x2, ly }, S.col(S.C.accent), 2)
+        if not imgui.IsMouseDown(0) then
+            if to > from then to = to - 1 end
+            if to ~= from then
+                table.insert(win.cfg.pins, to, table.remove(win.cfg.pins, from))
+                win.changed()
+            end
+        end
+    end
+    if not imgui.IsMouseDown(0) then T.drag = nil end
+end
+
 function T.draw(win)
     local cfg = win.cfg
     if not cfg.tracker_on or (#cfg.pins == 0 and cfg.camp == nil) then
@@ -84,13 +112,25 @@ function T.draw(win)
         S.emblem(dl, cx + 6, cy + 8, 5)
         dl:AddText({ cx + 18, cy + 1 }, S.col(S.C.dim), 'WAYFARER  -  TRACKER')
         S.unfont(ps)
+        local fx, fy = x + w - 34 - ins / 2, cy - 1             -- fold and unfold
+        imgui.SetCursorScreenPos({ fx, fy })
+        if imgui.InvisibleButton('##way_tr_fold', { 22, 18 }) then
+            cfg.tracker_small = not cfg.tracker_small
+            win.changed()
+        end
+        local fhot = imgui.IsItemHovered()
+        if fhot then imgui.SetTooltip(cfg.tracker_small and 'Show the steps' or 'Only the names') end
+        local fc, mx, my = S.col(fhot and S.C.text or S.C.dim), fx + 11, fy + 9
+        if cfg.tracker_small then dl:AddTriangleFilled({ mx - 5, my - 3 }, { mx + 5, my - 3 }, { mx, my + 4 }, fc)
+        else dl:AddTriangleFilled({ mx - 5, my + 3 }, { mx + 5, my + 3 }, { mx, my - 4 }, fc) end
+        imgui.SetCursorScreenPos({ cx, cy })
         imgui.Dummy({ w - 24 - ins, 20 })
 
         if cfg.camp then
             T.camp(dl, win, w - ins)
         end
 
-        local remove = nil
+        local remove, rows = nil, {}
         local guided = require('ui.arrow').guided(cfg, win.ctx.level)
         for n, key in ipairs(cfg.pins) do
             local e = db.by_key[key]
@@ -100,18 +140,28 @@ function T.draw(win)
                 local s = db.status(e, win.ctx.level)
                 local rx, ry = imgui.GetCursorScreenPos()
                 S.dot(dl, rx + 5, ry + 9, s, 4)
-                imgui.SetCursorScreenPos({ rx + 16, ry })
-                imgui.PushStyleColor(ImGuiCol_Text, s == 'done' and S.C.done or S.C.text)
-                imgui.TextUnformatted(S.fit(e.name, w - 74 - ins))
-                imgui.PopStyleColor(1)
-                if imgui.IsItemClicked(0) then
+                rows[n] = { key = key, y = ry }
+                local d = T.drag
+                local held = d and d.on and d.key == key
+                if held then dl:AddRectFilled({ rx - 3, ry - 2 }, { x + w - 14 - ins / 2, ry + 20 }, S.col(S.C.row_sel), 4) end
+                -- (a button, not a text: holding it moves the name, not the whole tracker)
+                local clicked = imgui.InvisibleButton('##way_tr_name_' .. key, { math.max(20, x + w - 38 - ins / 2 - rx), imgui.GetTextLineHeight() })
+                dl:AddText({ rx + 16, ry }, S.col(s == 'done' and S.C.done or S.C.text), S.fit(e.name, w - 74 - ins))
+                if imgui.IsItemActive() and imgui.IsMouseDown(0) then
+                    local _, mouse = imgui.GetMousePos()
+                    if d == nil or d.key ~= key then
+                        T.drag = { key = key, y = mouse }
+                    elseif #cfg.pins > 1 and math.abs(mouse - d.y) > 6 then
+                        d.on = true
+                    end
+                elseif clicked and not held then
                     win.select(key)
                 end
                 if imgui.IsItemClicked(1) then
-                    win.toggle_pin(key)
+                    menu.show(key)
                 end
-                if imgui.IsItemHovered() then
-                    imgui.SetTooltip('Click: open in Wayfarer.  Right-click: unpin.')
+                if imgui.IsItemHovered() and not held then
+                    imgui.SetTooltip('Click: open in Wayfarer.  Drag: move it up or down.  Right-click: more.')
                 end
                 if s ~= 'done' then                            -- the arrow's button: guide me to this one
                     local after_x, after_y = imgui.GetCursorScreenPos()
@@ -133,10 +183,11 @@ function T.draw(win)
                 end
                 local i, step = db.current_step(e, cfg.ticks)
                 local sp = S.font('small')
-                if s == 'done' then
+                if cfg.tracker_small then                      -- (names only)
+                elseif s == 'done' then
                     imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.done)
-                    imgui.Text('Completed - right-click the name to unpin')
+                    imgui.Text('Completed')
                     imgui.PopStyleColor(1)
                 elseif step then
                     local bx, by = imgui.GetCursorScreenPos()
@@ -169,19 +220,21 @@ function T.draw(win)
                     imgui.TextUnformatted(nxt and S.fit('Leads to: ' .. nxt.name, w - 50 - ins) or (e.steps and #e.steps > 0) and 'Every step ticked' or (e.zone and e.zone ~= '') and (e.npc and (e.npc .. ', ' .. e.zone) or e.zone) or 'No steps listed')
                     imgui.PopStyleColor(1)
                 end
-                if cfg.notes[key] and s ~= 'done' then
+                if cfg.notes[key] and s ~= 'done' and not cfg.tracker_small then
                     imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.gold)
                     imgui.TextUnformatted(S.fit('Note: ' .. (cfg.notes[key]:gsub('%s+', ' ')), w - 50 - ins))
                     imgui.PopStyleColor(1)
                 end
                 S.unfont(sp)
-                imgui.Dummy({ 1, 6 })
+                imgui.Dummy({ 1, cfg.tracker_small and 1 or 6 })
             end
         end
         if remove then
             table.remove(cfg.pins, remove)
+            T.drag = nil
         end
+        T.drop(dl, win, rows, x + 12, x + w - 14 - ins / 2)
     end
     imgui.End()
     S.unfont(pushed)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0
+- New: a quick trip. Pick 15, 30 or 60 minutes and Wayfarer finds short quests near you that you can do now, and plans the way
+- New: drag quests up and down in the tracker
+- New: right-click a quest or mission, in the lists or the tracker, for a small menu: pin, guide me, open, move to the top
+- New: the small arrow on the tracker folds the steps away, and the tracker's width can be set
+- New: a button and a menu line that go straight to your own note on a quest
+- New: what you finish leaves the tracker by itself, and a finished mission makes room for the next one (can be switched off)
+- New: pick the key that opens the window in the SETTINGS tab
+- New: a short how-to on the OVERVIEW tab, an x to empty the search, and a clearer `/way help`
+- Changed: the CURRENCY and STATS tabs are hidden until you turn them on in SETTINGS, because most servers can't fill them. If you already use them, they stay
+- Changed: switching between the Mistglass look and the classic look no longer needs a typed command
+- Fixed: a ninth pin did nothing without saying why
+- Fixed: the last filter button was cut off in a small window
+- Fixed: a layout error on the Artifact armor page
+
 ## 1.5.0
 - New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type `/way update`. Your pins, notes and settings stay
 - New on the SETTINGS tab: a switch for that check, and a button to check right away

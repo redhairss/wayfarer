@@ -14,6 +14,8 @@ local needs = require('core.needs')
 local fame = require('core.fame')
 local suggest = require('core.suggest')
 local pages = require('ui.pages')
+local menu = require('ui.menu')
+local quick = require('core.quick')
 
 local W = {}
 
@@ -34,8 +36,8 @@ local TABS = {
     { key = 'run', text = 'RUN' },
     { key = 'unlocks', text = 'UNLOCKS' },
     { key = 'progress', text = 'PROGRESS' },
-    { key = 'currency', text = 'CURRENCY' },
-    { key = 'stats', text = 'STATS' },
+    { key = 'currency', text = 'CURRENCY', server = true },
+    { key = 'stats', text = 'STATS', server = true },
     { key = 'settings', text = 'SETTINGS' },
 }
 
@@ -106,8 +108,19 @@ function W.toggle_pin(key)
         table.remove(W.cfg.pins, i)
     elseif #W.cfg.pins < 8 then
         table.insert(W.cfg.pins, key)
+    elseif W.say then
+        W.say('The tracker is full: 8 pinned. Unpin one first (right-click it).')
     end
     changed()
+end
+
+-- to the top of the tracker (the arrow follows the first one when you picked none)
+function W.pin_first(key)
+    local i = W.pinned(key)
+    if i then
+        table.insert(W.cfg.pins, 1, table.remove(W.cfg.pins, i))
+        changed()
+    end
 end
 
 -- the quest the arrow follows (nil: stop)
@@ -129,6 +142,16 @@ function W.finished(e)
         if k:sub(1, #e.key + 1) == e.key .. '#' then W.cfg.kills[k] = nil end
     end
     require('ui.alerts').finished(W, e)
+    local at = W.cfg.unpin_done ~= false and W.pinned(e.key)
+    if at then                                                  -- off the tracker; a mission makes room for the next one
+        table.remove(W.cfg.pins, at)
+        local n = e.kind == 'mission' and db.next_with_steps(e)
+        local s = n and db.status(n, W.ctx.level)
+        if n and (s == db.ACTIVE or s == db.OPEN) then
+            if not W.pinned(n.key) then table.insert(W.cfg.pins, at, n.key) end
+            if W.cfg.guide_key == e.key then W.cfg.guide_key = n.key end
+        end
+    end
     changed()
 end
 
@@ -148,6 +171,12 @@ function W.select(key)
     W.cfg['area_' .. W.cfg.tab] = e.area
     W.open[1] = true
     changed()
+end
+
+-- open it with the cursor in its notes
+function W.write_note(key)
+    W.select(key)
+    W.note_focus = key
 end
 
 local function areas_for(tab)
@@ -228,8 +257,12 @@ local function header(dl, x, y, w)
     dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "WAYFARER")
     S.unfont(p)
     local tx = x + 14 + (S.inset or 0)
-    local tw = math.min(104, math.floor((w - 28 - 2 * (S.inset or 0)) / #TABS) - 4)
-    for _, t in ipairs(TABS) do
+    local shown = {}
+    for _, t in ipairs(TABS) do                                -- (CURRENCY and STATS: only for who turned them on)
+        if not t.server or W.cfg.wallet_on then shown[#shown + 1] = t elseif W.cfg.tab == t.key then W.cfg.tab = 'overview' end
+    end
+    local tw = math.min(120, math.floor((w - 28 - 2 * (S.inset or 0)) / #shown) - 4)
+    for _, t in ipairs(shown) do
         if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, tw, 26) then
             W.cfg.tab = t.key
             W.search[1] = ''
@@ -238,8 +271,8 @@ local function header(dl, x, y, w)
         tx = tx + tw + 4
     end
     -- search
-    local sw = 300
-    imgui.SetCursorScreenPos({ x + w - sw - 54, y + 17 })
+    local sw = W.search[1] ~= '' and 268 or 300
+    imgui.SetCursorScreenPos({ x + w - 354, y + 17 })
     imgui.PushItemWidth(sw)
     imgui.PushStyleColor(ImGuiCol_FrameBg, S.paper and { 0.30, 0.17, 0.07, 0.14 } or { 1, 1, 1, 0.06 })
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
@@ -252,6 +285,12 @@ local function header(dl, x, y, w)
     imgui.PopStyleVar(2)
     imgui.PopStyleColor(1)
     imgui.PopItemWidth()
+    if W.search[1] ~= '' then                                  -- empty the search
+        if S.button('##way_search_clear', 'x', x + w - 82, y + 15, S.C.dim, 26) then
+            W.search[1] = ''
+            changed()
+        end
+    end
     -- close
     local cx, cy = x + w - 30, y + 28
     imgui.SetCursorScreenPos({ cx - 11, cy - 11 })
@@ -391,9 +430,14 @@ local function filters(dl)
     local x, y = imgui.GetCursorScreenPos()
     local cx = x
     local ps = S.font('small')
+    local wide = 0
+    for _, f in ipairs(FILTERS) do wide = wide + imgui.CalcTextSize(f.text) end
+    local room = imgui.GetContentRegionAvail()
+    local pad = math.max(3, math.min(9, math.floor((room - wide - 5 * (#FILTERS - 1)) / (#FILTERS * 2))))      -- (all of them fit)
+    local gap = pad < 9 and 3 or 5
     for _, f in ipairs(FILTERS) do
         local tw = imgui.CalcTextSize(f.text)
-        local w = tw + 18
+        local w = tw + pad * 2
         imgui.SetCursorScreenPos({ cx, y })
         if imgui.InvisibleButton('##way_f_' .. f.key, { w, 22 }) then
             W.cfg.filter = f.key
@@ -406,8 +450,8 @@ local function filters(dl)
         if on then
             dl:AddRect({ cx, y }, { cx + w, y + 22 }, S.col(c, 0.9), 11, 0, 1)
         end
-        dl:AddText({ cx + 9, y + 4 }, S.col(on and S.C.text or S.C.dim), f.text)
-        cx = cx + w + 5
+        dl:AddText({ cx + pad, y + 4 }, S.col(on and S.C.text or S.C.dim), f.text)
+        cx = cx + w + gap
     end
     S.unfont(ps)
     imgui.SetCursorScreenPos({ x, y + 30 })
@@ -424,8 +468,8 @@ local function entry_row(dl, item)
     end
     local hot = imgui.IsItemHovered()
     local sel = W.cfg.selected == e.key
-    if imgui.IsItemClicked(1) then                         -- right click: pin / unpin
-        W.toggle_pin(e.key)
+    if imgui.IsItemClicked(1) then                         -- right click: pin, guide me, ...
+        menu.show(e.key)
     end
     if sel then
         dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(S.C.row_sel), 6)
@@ -474,7 +518,7 @@ local function suggestions(dl)
             changed()
         end
         local hot, sel = imgui.IsItemHovered(), W.cfg.selected == it.e.key
-        if imgui.IsItemClicked(1) then W.toggle_pin(it.e.key) end
+        if imgui.IsItemClicked(1) then menu.show(it.e.key) end
         dl:AddRectFilled({ x, y }, { x + w, y + h }, S.col(sel and S.C.row_sel or (hot and S.C.row_hot or S.C.row)), 6)
         S.dot(dl, x + 14, y + 15, 'open')
         dl:AddText({ x + 28, y + 4 }, S.col(S.C.text), S.fit(it.e.name, w - 40))
@@ -482,7 +526,17 @@ local function suggestions(dl)
         local why = #it.why > 0 and table.concat(it.why, ', ') or sub_line(it.e)
         dl:AddText({ x + 28, y + 24 }, S.col(S.C.accent2), S.fit(why:sub(1, 1):upper() .. why:sub(2), w - 40))
         S.unfont(ps)
-        if hot then imgui.SetTooltip(it.e.name .. '\n' .. sub_line(it.e) .. '\nRight-click: pin it.') end
+        if hot then imgui.SetTooltip(it.e.name .. '\n' .. sub_line(it.e) .. '\nRight-click: pin it, or be guided there.') end
+    end
+    if db.journal_found and not quick.on(W.cfg) then
+        local x, y = imgui.GetCursorScreenPos()
+        if S.button('##way_quick_15', 'Got 15 minutes? Plan a quick trip', x, y + 2, S.C.accent) then
+            W.cfg.tab = 'run'
+            quick.start(W, 15, W.zone_name)
+            changed()
+        end
+        imgui.SetCursorScreenPos({ x, y + 32 })
+        imgui.Dummy({ 1, 2 })
     end
     imgui.Dummy({ 1, 4 })
     head('IN PROGRESS AND PINNED')
@@ -570,8 +624,24 @@ local function detail(dl)
         local p = S.font('big')
         dl:AddText({ x + 20, y + 150 }, S.col(S.over('text')), a and a.name or 'Your story so far')
         S.unfont(p)
-        dl:AddText({ x + 22, y + 190 }, S.col(S.over('dim')), 'Pick a quest or mission to read it.  Right-click one to pin it.')
+        dl:AddText({ x + 22, y + 190 }, S.col(S.over('dim')), 'Pick a quest or mission to read it.')
         imgui.Dummy({ w, 230 })
+        imgui.PushTextWrapPos(0)
+        for _, l in ipairs({
+            { 'Go there', 'Pick a quest and press Guide me. An arrow shows the way.' },
+            { 'Keep it in view', 'Right-click a quest and pick Pin to tracker. Its next step stays on your screen.' },
+            { 'Do several at once', 'Pin a few, then open the RUN tab: it plans one trip and lists what to bring.' },
+            { 'Open and close', (W.cfg.key or '') ~= '' and (W.key_name(W.cfg.key) .. ' or /way. Change it in SETTINGS.') or 'Type /way. Pick a key in SETTINGS.' },
+        }) do
+            imgui.PushStyleColor(ImGuiCol_Text, S.C.accent)
+            imgui.TextUnformatted(l[1])
+            imgui.PopStyleColor(1)
+            imgui.PushStyleColor(ImGuiCol_Text, S.C.dim)
+            imgui.TextUnformatted(l[2])
+            imgui.PopStyleColor(1)
+            imgui.Dummy({ 1, 6 })
+        end
+        imgui.PopTextWrapPos()
         return
     end
 
@@ -605,15 +675,20 @@ local function detail(dl)
     -- pin button
     local bx, by = imgui.GetCursorScreenPos()
     local pinned = W.pinned(e.key)
-    local pin_clicked, pw = S.button('##way_pin', pinned and 'Unpin from tracker' or 'Pin to tracker', bx + 4, by, pinned and S.C.dim or S.C.accent)
+    local pin_clicked, pw = S.button('##way_pin', pinned and 'Unpin' or 'Pin to tracker', bx + 4, by, pinned and S.C.dim or S.C.accent)
     if pin_clicked then
         W.toggle_pin(e.key)
     end
     if s ~= 'done' then
         local guiding = W.cfg.guide_on and W.cfg.guide_key == e.key
-        if S.button('##way_guide', guiding and 'Stop guiding' or 'Guide me', bx + 14 + pw, by, guiding and S.C.dim or S.C.accent2) then
+        local hit, gw = S.button('##way_guide', guiding and 'Stop guiding' or 'Guide me', bx + 14 + pw, by, guiding and S.C.dim or S.C.accent2)
+        if hit then
             if guiding then W.guide(nil) else W.guide(e.key) end      -- (not "guiding and nil or key": that is always the key)
         end
+        pw = pw + 10 + gw
+    end
+    if S.button('##way_note_go', 'Note', bx + 14 + pw, by, W.cfg.notes[e.key] and S.C.gold or S.C.dim) then
+        W.note_focus = e.key
     end
     imgui.SetCursorScreenPos({ bx, by + 36 })
 
@@ -717,6 +792,11 @@ local function detail(dl)
     end
     imgui.PushStyleColor(ImGuiCol_FrameBg, S.paper and { 0.30, 0.17, 0.07, 0.14 } or { 1, 1, 1, 0.05 })
     local typed
+    if W.note_focus == e.key then                              -- (asked for: scroll here and start typing)
+        if imgui.SetScrollHereY then imgui.SetScrollHereY(0.3) end
+        if imgui.SetKeyboardFocusHere then imgui.SetKeyboardFocusHere() end
+    end
+    W.note_focus = nil
     if imgui.InputTextMultiline then
         typed = imgui.InputTextMultiline('##way_note', note_buf, 1000, { w - 16, 70 })
     else
@@ -734,9 +814,12 @@ end
 local OPTIONS = {
     { 'On screen' },
     { 'tracker_on', 'Tracker', 'Your pinned quests and missions, with the step you are on.' },
+    { 'tracker_small', 'Tracker: names only', 'Folds the steps away. The small arrow on the tracker does the same.', off = true },
+    { 'unpin_done', 'Unpin what is finished', 'A finished mission makes room for the next one.' },
     { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
     { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
-    { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts on and the STATS tab turned on.' },
+    { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts and the STATS tab.' },
+    { 'wallet_on', 'CURRENCY and STATS tabs', 'Only for servers that have the !wallet and !lifestats commands. Most do not.', off = true },
     { 'Guide' },
     { 'guide_on', 'Quest arrow', 'Points to the next place of the quest you picked with "Guide me", or your top pinned one.' },
     { 'guide_mark', 'Marker over the NPC', 'A name tag and a light where the arrow leads. Needs VanaCore.' },
@@ -751,8 +834,42 @@ local OPTIONS = {
     { 'update_check', 'Look for new versions', 'Once after you log in. You are asked before anything is installed. Needs VanaCore.' },
 }
 
+local KEYS = { { '^j', 'Ctrl+J' }, { '!j', 'Alt+J' }, { '^q', 'Ctrl+Q' }, { 'f9', 'F9' }, { '', 'No key' } }
+function W.key_name(key)
+    for _, k in ipairs(KEYS) do if k[1] == key then return k[2] end end
+    return (key:gsub('%^', 'Ctrl+'):gsub('!', 'Alt+'):gsub('@', 'Win+'):gsub('#', 'Menu+'):gsub('(%w)$', string.upper))
+end
+
+local function first_settings(cfg)
+    local x, y = imgui.GetCursorScreenPos()
+    local p = S.font('body')
+    imgui.GetWindowDrawList():AddText({ x, y + 5 }, S.col(S.C.text), 'Open the window with')
+    local kx, mine = x + imgui.CalcTextSize('Open the window with') + 14, false
+    for i, k in ipairs(KEYS) do
+        local on = (cfg.key or '') == k[1]
+        mine = mine or on
+        local hit, kw = S.button('##way_key_' .. i, k[2], kx, y, on and S.C.accent or S.C.dim)
+        if hit and W.set_key then W.set_key(k[1]) end
+        if on then imgui.GetWindowDrawList():AddLine({ kx + 6, y + 30 }, { kx + kw - 6, y + 30 }, S.col(S.C.accent), 2) end
+        kx = kx + kw + 6
+    end
+    if not mine then imgui.GetWindowDrawList():AddText({ kx + 6, y + 5 }, S.col(S.C.accent), 'Now: ' .. W.key_name(cfg.key)) end
+    S.unfont(p)
+    imgui.SetCursorScreenPos({ x, y + 34 })
+    imgui.Dummy({ 1, 2 })
+    imgui.PushItemWidth(240)
+    local wide = { cfg.tracker_w or 320 }
+    if imgui.SliderInt('Tracker width##way_track_w', wide, 240, 560) then
+        cfg.tracker_w = math.max(240, math.min(560, wide[1]))
+        changed()
+    end
+    imgui.PopItemWidth()
+    imgui.Dummy({ 1, 8 })
+end
+
 function settings_page()
     local cfg = W.cfg
+    first_settings(cfg)
     for _, o in ipairs(OPTIONS) do
         if o[2] == nil then
             imgui.Dummy({ 1, 6 })
@@ -762,9 +879,10 @@ function settings_page()
             imgui.PopStyleColor(1)
             S.unfont(ps)
         else
-            local v = { cfg[o[1]] ~= false }
+            local v = { cfg[o[1]] == true or (not o.off and cfg[o[1]] ~= false) }
             if imgui.Checkbox(o[2] .. '##way_set_' .. o[1], v) then
                 cfg[o[1]] = v[1]
+                if o[1] == 'wallet_on' then require('core.wallet').reset(); require('core.stats').reset() end
                 changed()
             end
             imgui.SameLine(300)
@@ -796,19 +914,13 @@ function settings_page()
         if S.button('##way_look', cfg.look == 'classic' and 'Use the Mistglass look' or 'Use the classic look', x + bw + 10, y, S.C.accent2) then
             cfg.look = cfg.look == 'classic' and 'mistglass' or 'classic'
             changed()
-            W.look_changed = true
-        end
-        if W.look_changed then
-            imgui.SetCursorScreenPos({ x, y + 40 })
-            imgui.PushStyleColor(ImGuiCol_Text, S.C.active)
-            imgui.TextUnformatted('Type /addon reload wayfarer to see it.')
-            imgui.PopStyleColor(1)
+            if W.restart then W.restart() end                  -- (the look is read as it starts)
         end
     end
 end
 
 function W.reset_places()
-    for _, k in ipairs({ 'win_x', 'win_y', 'win_w', 'win_h', 'tracker_x', 'tracker_y', 'guide_x', 'guide_y' }) do
+    for _, k in ipairs({ 'win_x', 'win_y', 'win_w', 'win_h', 'tracker_x', 'tracker_y', 'guide_x', 'guide_y', 'tracker_w' }) do
         W.cfg[k] = nil
     end
     S.placed = {}

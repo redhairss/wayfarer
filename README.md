@@ -22,12 +22,22 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.5.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. 
+Download `wayfarer-1.6.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
 "vanacore_extra": ["/addon load wayfarer"],
 ```
+
+## Easy start
+
+- Pick a quest and press **Guide me**: an arrow shows the way.
+- Right-click a quest, in the lists or the tracker, to pin it, be guided to it or move it to the top. The tracker holds up to 8.
+- Drag a name in the tracker up or down to change the order.
+- Little time? **Plan a quick trip** on the RUN tab finds a few short quests near you that fit in 15, 30 or 60 minutes. Your own pins are put aside and come back afterwards. The time is a guess.
+- **Note** on a quest opens your own notes for it. They show in the tracker too.
+- The small arrow on the tracker folds the steps away. Its width, and the key that opens the window, are at the top of the SETTINGS tab.
+- What you finish leaves the tracker by itself, and a finished mission makes room for the next one.
 
 ## Updates
 
@@ -42,6 +52,7 @@ Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 | `/way` | open or close the window |
 | `/way find <words>` | search |
 | `/way reward <words>` | search the rewards only |
+| `/way quick <minutes>` | a trip of short quests near you (15 without a number); again to end it |
 | `/way run` | plan your pinned quests as one trip and follow it; again to stop |
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |
@@ -54,7 +65,7 @@ Most of these are on the SETTINGS tab as well.
 
 ## Known limits
 
-- The CURRENCY and STATS tabs (and the milestone cards) only work on a server that has the `!wallet` and `!lifestats` commands. A standard XI Forever Offline server doesn't, and those server files aren't released yet. Without them the tabs say that the server did not answer. Everything else works.
+- The CURRENCY and STATS tabs (and the milestone cards) only work on a server that has the `!wallet` and `!lifestats` commands. A standard XI Forever Offline server doesn't, and those server files aren't released yet. So the two tabs stay hidden until you turn them on in SETTINGS.
 - Wayfarer learns which Home Points and Survival Guides you have when you use one: use one of each once.
 - The game never says your fame. Talk to a town's fame checker (the PROGRESS tab names them) and Wayfarer knows it from then on. Until then a quest can say "Available" too early.
 - Door puzzles and lifts aren't on the walking map. There the arrow points straight at the exit and there's no line.

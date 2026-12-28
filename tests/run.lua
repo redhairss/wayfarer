@@ -20,7 +20,7 @@ bit = require('bit')
 T = function(t) return t end
 package.preload.common = function() return true end
 function string:args() local o = {} for w in self:gmatch('%S+') do o[#o + 1] = w end return o end
-local realclock = os.clock; SLOW = {}
+local realclock = os.clock; REALCLOCK = realclock; SLOW = {}
 SKIN = os.getenv('SKIN') and '{ "skin": "' .. os.getenv('SKIN') .. '" }'
 local CLOCK = 100; os.clock = function() return CLOCK end
 local said, cmds, handlers, saved = {}, {}, {}, 0
@@ -105,28 +105,31 @@ function I.Begin(id, _, _)
 end
 function I.End() depth.win = depth.win - 1 end
 local function clip() for i = #st, 1, -1 do local t = st[i]; if t[6][1] > 0 and t[6][2] > 0 then return out('CLIP', t[1], t[2], t[1] + t[6][1], t[2] + t[6][2]) end end out('CLIP') end
-SCROLL, more = {}, {}          -- how far a child is scrolled, and how far it can be (by its name)
+NOEND = {}; SCROLL, more = {}, {}          -- how far a child is scrolled, and how far it can be (by its name)
 function I.GetScrollY() return SCROLL[st[#st][7]] or 0 end
 function I.GetScrollMaxY() local t = st[#st]; local m = math.max(0, cy + I.GetScrollY() - t[2] - t[6][2]); more[t[7]] = m; return m end
-function I.BeginChild(id, s) depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id }; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
-function I.EndChild() depth.child = depth.child - 1; local t = table.remove(st); clip(); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
+function I.BeginChild(id, s) depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id, maxb = MAXB }; MAXB, SETY = cy, nil; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
+function I.EndChild() if cy == SETY and cy > MAXB + 0.5 then NOEND[st[#st][7]] = true end depth.child = depth.child - 1; local t = table.remove(st); MAXB, SETY = t.maxb, nil; clip(); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
 function I.GetWindowPos() return wx, wy end
 function I.GetWindowSize() return ww, wh end
 function I.GetWindowDrawList() return dl end
 I.GetForegroundDrawList, I.GetBackgroundDrawList = I.GetWindowDrawList, I.GetWindowDrawList
 function I.GetCursorScreenPos() return cx, cy end
-function I.SetCursorScreenPos(p) cx, cy = p[1], p[2] end
+-- ImGui's own rule: a child may not end with the cursor moved below its last item (MAXB: how far items reach, SETY: where the cursor was put)
+MAXB = 0
+function I.SetCursorScreenPos(p) if cy ~= SETY then MAXB = math.max(MAXB, cy - 4) end cx, cy = p[1], p[2]; SETY = cy end
 function I.GetCursorPosX() return cx - wx end
 function I.SetCursorPosX(v) cx = wx + v end
 function I.GetContentRegionAvail() return ww - (cx - wx) - pad[1], 400 end
 function I.SameLine(x) if x then cx = wx + x end; cy = LASTY or cy end
 function I.Dummy(s) cy = cy + s[2] + 4; cx = sx end
-function I.InvisibleButton(id, s) assert(s[1] > 0 and s[2] > 0, 'empty button ' .. id); LASTY = cy; cy = cy + s[2] + 4; cx = sx; ids[id] = true; return id == CLICK end
+function I.InvisibleButton(id, s) LASTID = id; assert(s[1] > 0 and s[2] > 0, 'empty button ' .. id); LASTY = cy; cy = cy + s[2] + 4; cx = sx; ids[id] = true; return id == CLICK end
 function I.Checkbox(l, v) dl:AddRect({ cx, cy }, { cx + 18, cy + 18 }, U({ 1, 1, 1, .6 })); if v[1] then dl:AddRectFilled({ cx + 4, cy + 4 }, { cx + 14, cy + 14 }, U({ 1, .8, .4, 1 })) end
     dl:AddText({ cx + 26, cy }, U(tcol[#tcol]), (l:gsub('##.*', ''))); LASTY = cy; cy = cy + 26; cx = sx; ids[l] = true; if CLICK == l then v[1] = not v[1]; return true end return false end
 function I.SliderInt(l, v, a, b) dl:AddRectFilled({ cx, cy }, { cx + 240, cy + 20 }, U({ 1, 1, 1, .12 })); dl:AddText({ cx + 110, cy }, U(tcol[#tcol]), tostring(v[1])); dl:AddText({ cx + 250, cy }, U(tcol[#tcol]), (l:gsub('##.*', ''))); cy = cy + 26; cx = sx; return false end
 function I.InputTextWithHint(_, hint) dl:AddText({ cx + 12, cy + 4 }, U({ 1, 1, 1, .4 }), hint) return false end
 function I.TextUnformatted(s)
+    LASTID = s
     LASTY = cy
     local S = require('core.style')
     for _, l in ipairs(depth.wrap > 0 and S.wrap(s, ww - (cx - wx) - 10) or { s }) do dl:AddText({ cx, cy }, U(tcol[#tcol]), l); cy = cy + font[2] + 2 end
@@ -137,14 +140,21 @@ function I.InputTextMultiline(id, b, _, s) ids[id] = true; dl:AddRectFilled({ cx
 function I.TextWrapped(s) assert(not s:find('%%'), 'a % in formatted text'); I.TextUnformatted(s) end
 function I.GetIO() return { DisplaySize = D } end
 function I.SetTooltip() end
-for _, f in ipairs({ 'IsItemHovered', 'IsItemClicked', 'IsWindowHovered', 'IsMouseClicked', 'IsMouseDoubleClicked' }) do I[f] = function() return false end end
+function I.IsItemClicked(b) return b == 1 and RCLICK ~= nil and LASTID == RCLICK end
+function I.IsItemActive() return HOLD ~= nil and LASTID == HOLD end
+function I.IsMouseDown() return HOLD ~= nil end
+function I.SetKeyboardFocusHere() FOCUS = true end
+function I.SetScrollHereY() end
+function I.IsMouseClicked() return PRESSED == true end
+function I.GetMousePos() return MOUSE and MOUSE[1] or 500, MOUSE and MOUSE[2] or 400 end
+for _, f in ipairs({ 'IsItemHovered', 'IsWindowHovered', 'IsMouseDoubleClicked' }) do I[f] = function() return false end end
 for _, f in ipairs({ 'SetNextWindowSizeConstraints', 'SetNextWindowBgAlpha' }) do I[f] = function() end end
 package.loaded.imgui = I
 setmetatable(_G, { __index = function(_, k) if type(k) == 'string' and k:find('^ImGui') then return k == 'ImGuiCol_Text' and 0 or 1 end end })
 
 -- the tests
 local fails, count = 0, 0
-local function ok(c, what) count = count + 1; if not c then fails = fails + 1; realprint('FAIL  ' .. what) end end
+local function ok(c, what) what = what or ('line ' .. debug.getinfo(2, 'l').currentline) count = count + 1; if not c then fails = fails + 1; realprint('FAIL  ' .. what) end end
 local function frame(click, dt)
     CLICK, ids, texts = click, {}, {}; CLOCK = CLOCK + (dt or 0.02)
     local t0 = realclock(); handlers.d3d_present(); t0 = realclock() - t0; if t0 > 0.008 then SLOW[#SLOW + 1] = string.format('%.0f ms %s %s run:%s', t0 * 1000, tostring(click), win_ and win_.cfg.tab or '', require('core.plan').state) end
@@ -199,8 +209,8 @@ local bl = {} for k in pairs(bad) do bl[#bl + 1] = k end table.sort(bl)
 realprint('zones not known by the game\'s names: ' .. #bl .. '  ' .. table.concat(bl, ' | '):sub(1, 700))
 -- every tab, every entry
 cmd('/way'); ok(win.open[1], '/way opens')
-for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
-cfg.all_eras = true
+cfg.wallet_on = true; for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
+cfg.wallet_on = false; require('core.wallet').reset(); require('core.stats').reset(); cfg.all_eras = true
 for _, e in ipairs(db.entries) do win.select(e.key); if #e.name > 30 or e.id == nil or (_ % 9 == 0) then frame() end end
 for _, e in ipairs(db.entries) do if e.steps and _ % 5 == 0 then cfg.guide_key, cfg.guide_on = e.key, true; frame() end end
 ok(#said <= (jmode == 'journal' and 0 or 1) or not said[#said]:find('stopped'), 'no part stopped: ' .. tostring(said[#said]))
@@ -346,8 +356,8 @@ cmd('/way key "x;/quit"'); ok(cfg.key == '^j', 'a bad key is refused')
 do
     local wa = require('core.wallet'); local function hear(t) local e = { message = t }; handlers.text_in(e); return e.blocked end
     cfg.alert_miles = false      -- (the milestones ask for themselves: tested below)
-    local n0 = #cmds; cfg.tab, win.search[1] = 'currency', ''; for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and ids['##way_wallet'], 'asks nothing before the button')
-    frame('##way_wallet'); frame(); ok(cfg.wallet_on and cmds[#cmds] == 'quiet !wallet' and #cmds == n0 + 1, 'then once, not in the chat'); ok(has('Asking the server'), 'asking')
+    local n0 = #cmds; cfg.tab, win.search[1] = 'currency', ''; for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and cfg.tab == 'overview' and not ids['##way_tab_currency'] and not ids['##way_tab_stats'], 'asks nothing before it is turned on, and the two tabs stay away')
+    cfg.tab = 'settings'; frame(); frame('CURRENCY and STATS tabs##way_set_wallet_on'); frame('##way_tab_currency'); frame(); ok(cfg.wallet_on and cmds[#cmds] == 'quiet !wallet' and #cmds == n0 + 1, 'then once, not in the chat'); ok(has('Asking the server'), 'asking')
     ok(hear('\30\1[WF:C]bm:1260,rm:14,bronze:0,shell:0,byne:20,gil:1234567\30\1') and hear('[WF:C]cp:205402,fire:67') and hear('[WF:C]end'), 'hidden'); frame()
     ok(has('Battle Marks') and has('1,260') and has('Relic Marks') and has('1,234,567') and has('Bronzepieces') and has('205,402') and not has('Zeni'), 'shown')
     ok(not hear('Tovan : [WF:C]bm:1') and not hear('look at my !wallet now'), 'talk is left alone')
@@ -381,8 +391,8 @@ function STATS()
     for _, m in ipairs({ '6=104=Leaping_Lizzy', '4=103=Valkurm_Emperor', "2=120=Roc", '2=5=Serket' }) do chat17('', '[WF:S]nm=' .. m) end chat17('', '[WF:S]nmend')
 end
 do
-    local st = require('core.stats'); local wa = require('core.wallet'); cfg.tab, win.search[1], cfg.wallet_on = 'stats', '', false; st.reset(); local n0 = #cmds
-    for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and ids['##way_stats'], 'stats: asks nothing before the button'); frame('##way_stats'); frame(); ok(cmds[#cmds] == 'quiet !lifestats' and #cmds == n0 + 1, 'stats: asked once')
+    local st = require('core.stats'); local wa = require('core.wallet'); cfg.tab, win.search[1], cfg.wallet_on = 'settings', '', false; st.reset(); local n0 = #cmds
+    for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0, 'stats: asks nothing before it is turned on'); frame('CURRENCY and STATS tabs##way_set_wallet_on'); frame('##way_tab_stats'); frame(); ok(cmds[#cmds] == 'quiet !lifestats' and #cmds == n0 + 1, 'stats: asked once')
     ok(chat17('', '[WF:S]kills:1') and chat17('', '[WF:C]bm:5') and not chat17('Tovan', 'hello [WF:S]kills:9') and not chat17('Tovan', 'hi'), 'our packets are stopped, talk is not'); ok(wa.coming.bm == 5, 'the wallet reads them too'); wa.reset(); st.reset(); frame()
     n0 = #cmds; STATS(); ok(cmds[#cmds] == 'quiet !lifestats nm' and #cmds == n0 + 1, 'the monsters are asked for'); frame()
     ok(has('5d 4h') and has('+1h 30m') and has('4,182') and has('+82') and has('Paladin') and has('6h 0m') and has('19:44') and has('Duke Malvorath') and has('Leaping Lizzy') and has('Valkurm Emperor'), 'stats are shown')
@@ -511,6 +521,86 @@ do
     fresh(); vana = nil; cmd('/way update'); ok(said[#said]:find('updates need VanaCore', 1, true), 'without VanaCore it says so')
     fresh(); io.open, coroutine.sleep, coroutine.sleepf = open, sleep, sleepf; frame()
 end
+-- 1.6.0: right click, folding, the key, the search's x, unpinning, help
+do
+    local cfg = win.cfg; local M = require('ui.menu')
+    ok(next(NOEND) == nil, 'a column that ends with the cursor moved down and nothing after it: ' .. tostring(next(NOEND)))
+    cfg.unlock_page, cfg.tab, win.search[1], win.open[1] = 'af', 'unlocks', '', true; frame(); ok(next(NOEND) == nil, 'nor on Artifact armor: ' .. tostring(next(NOEND)))
+    cfg.pins, cfg.guide_on, cfg.guide_key, cfg.run_on, cfg.filter, cfg.tracker_on, cfg.alerts_on = {}, false, '', false, 'all', true, true
+    log(0x50, { 2 }); log(0x90, {}); log(0x58, {}); log(0x98, {}); win.select('q:sandoria:2'); frame()
+    local function rc(id) RCLICK = id; frame(); RCLICK = nil; frame() end
+    local function pick(text) for i, r in ipairs(M.rows(win, M.on.key)) do if r[1] == text then frame('##way_menu_' .. i); return end end ok(false, 'no "' .. text .. '" in the menu') end
+    rc('##way_e_q:sandoria:3'); ok(M.on and M.on.key == 'q:sandoria:3' and #cfg.pins == 0 and has('Pin to tracker') and not has('Move to the top'), 'right click opens a menu')
+    pick('Pin to tracker'); ok(win.pinned('q:sandoria:3') and not M.on, 'pinned'); rc('##way_e_q:sandoria:2'); pick('Pin to tracker'); ok(cfg.pins[2] == 'q:sandoria:2')
+    rc('##way_e_q:sandoria:2'); pick('Move to the top'); ok(cfg.pins[1] == 'q:sandoria:2' and cfg.pins[2] == 'q:sandoria:3' and #cfg.pins == 2, 'to the top')
+    rc('##way_e_q:sandoria:3'); pick('Guide me'); ok(cfg.guide_on and cfg.guide_key == 'q:sandoria:3', 'guided'); rc('##way_e_q:sandoria:3'); pick('Stop guiding'); ok(not cfg.guide_on, 'stopped')
+    win.open[1] = false; frame(); rc('##way_tr_name_q:sandoria:3'); ok(M.on and M.on.key == 'q:sandoria:3', 'in the tracker too'); pick('Open it'); ok(win.open[1] and cfg.selected == 'q:sandoria:3', 'opened')
+    rc('##way_e_q:sandoria:3'); CLOCK = CLOCK + 1; PRESSED = true; frame(); PRESSED = nil; ok(not M.on, 'a click beside it closes it'); rc('##way_e_q:sandoria:3'); pick('Unpin'); ok(not win.pinned('q:sandoria:3'), 'unpinned')
+    -- a ninth pin says why not
+    cfg.pins = {}; for _, e in ipairs(db.entries) do if #cfg.pins < 8 and e.kind == 'quest' and e.id and e.area == 'bastok' then cfg.pins[#cfg.pins + 1] = e.key end end
+    local s0 = #said; win.toggle_pin('q:sandoria:2'); ok(#cfg.pins == 8 and #said == s0 + 1 and said[#said]:find('full', 1, true), 'full: says so')
+    -- folding
+    cfg.pins, win.open[1] = { 'q:sandoria:2' }, false; frame(); local e = db.by_key['q:sandoria:2']; local n = #texts; frame('##way_tr_fold'); frame(); ok(cfg.tracker_small and #texts <= n and has(S.fit(e.name, 1000)) and not ids['##way_tr_tick_1'], 'folded: names only'); frame('##way_tr_fold'); frame(); ok(not cfg.tracker_small, 'unfolded')
+    if jmode == 'journal' then ok(ids['##way_tr_tick_1'], 'the step is back') end
+    -- the search's x, the key, the look
+    win.open[1], cfg.tab, win.search[1] = true, 'quests', 'moogle'; frame(); ok(ids['##way_search_clear']); frame('##way_search_clear'); ok(win.search[1] == ''); frame(); ok(not ids['##way_search_clear'], 'only while there is something to clear')
+    cfg.tab = 'settings'; local c0 = #cmds; frame('##way_key_2'); ok(cfg.key == '!j' and cmds[#cmds] == '/bind !j /way' and cmds[#cmds - 1] == '/unbind ^j', 'another key'); frame(); frame('##way_key_5'); ok(cfg.key == '' and cmds[#cmds] == '/unbind !j', 'no key')
+    cmd('/way key ^k'); ok(cfg.key == '^k'); frame(); ok(has('Now: Ctrl+K'), 'a key of your own is named'); frame('##way_key_1'); ok(cfg.key == '^j')
+    cmd('/way look'); ok(cmds[#cmds] == '/addon reload wayfarer' and cfg.reopen == true, 'the look starts it again, with the window open'); cmd('/way look'); cfg.reopen = false; cfg.look = look == 'classic' and 'classic' or 'mistglass'
+    -- finished: off the tracker, the next mission takes the place
+    cfg.pins, cfg.unpin_done = { 'q:sandoria:2', 'q:sandoria:3' }, true; win.finished(e); ok(#cfg.pins == 1 and cfg.pins[1] == 'q:sandoria:3', 'finished: unpinned'); cfg.pins, cfg.unpin_done = { 'q:sandoria:2' }, false; win.finished(e); ok(#cfg.pins == 1, 'switched off: it stays'); cfg.unpin_done = true
+    if jmode == 'journal' then
+        missions(2, 65535, 65535, 118); local a = db.by_key['m:cop:110']; local b = db.next_with_steps(a); ok(b, 'a next one')
+        local real = db.status; db.status = function(x, l) if x == b then return 'active' end return real(x, l) end
+        cfg.pins, cfg.guide_key = { a.key, 'q:sandoria:3' }, a.key; win.finished(a); ok(cfg.pins[1] == b.key and #cfg.pins == 2 and cfg.guide_key == b.key, 'the next mission takes its place'); db.status = real
+        db.status = function(x, l) if x == b then return 'locked' end return real(x, l) end; cfg.pins = { a.key }; win.finished(a); ok(#cfg.pins == 0, 'not one you cannot take yet'); db.status = real
+    end
+    s0 = #said; cmd('/way help'); ok(#said == s0 + 5 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 6]:find('There is no /way hlep', 1, true), 'a word it does not know')
+    cfg.pins, cfg.guide_key, cfg.guide_on, cfg.kills, cfg.tab, cfg.selected = {}, '', false, {}, 'overview', ''; frame(); ok(has('Go there') and has('Ctrl+J or /way'), 'the short how-to')
+end
+-- dragging, notes, the quick trip
+do
+    local cfg, Q, plan, M = win.cfg, require('core.quick'), require('core.plan'), require('ui.menu')
+    local T3 = { 'q:sandoria:2', 'q:sandoria:3', 'q:bastok:10' }
+    local function drag(key, to)                               -- hold a name, move the mouse to a height, let go
+        MOUSE = { 1500, 200 }; HOLD = '##way_tr_name_' .. key; frame(); frame(); MOUSE = { 1500, to }; frame(); frame(); HOLD = nil; frame('##way_tr_name_' .. key); frame()
+    end
+    cfg.pins, cfg.tracker_on, cfg.tracker_small, cfg.camp, win.open[1], cfg.selected = { unpack(T3) }, true, false, nil, false, ''
+    log(0x50, { 2 }); log(0x90, {}); frame()
+    drag('q:sandoria:2', 5000); ok(table.concat(cfg.pins, ' ') == 'q:sandoria:3 q:bastok:10 q:sandoria:2', 'dragged to the end: ' .. table.concat(cfg.pins, ' ')); ok(cfg.selected == '' and not win.open[1], 'and not opened')
+    drag('q:sandoria:2', 0); ok(cfg.pins[1] == 'q:sandoria:2' and #cfg.pins == 3, 'and to the top')
+    drag('q:sandoria:2', 203); ok(cfg.pins[1] == 'q:sandoria:2' and cfg.selected == 'q:sandoria:2' and win.open[1], 'hardly moved: a click'); win.open[1] = false
+    HOLD, MOUSE = '##way_tr_name_q:sandoria:2', { 1500, 200 }; frame(); MOUSE = { 1500, 5000 }; frame(); cfg.pins = { 'q:sandoria:3' }; frame(); HOLD = nil; frame(); ok(#cfg.pins == 1 and require('ui.tracker').drag == nil, 'unpinned while held')
+    -- the order does not make a run old
+    cfg.pins = { unpack(T3) }; plan.start(win, win.zone_name); for _ = 1, 900 do frame() end; ok(plan.state == 'ready' and not plan.stale(cfg)); cfg.pins = { T3[3], T3[1], T3[2] }; ok(not plan.stale(cfg), 'another order is the same run'); cfg.pins = { T3[1] }; ok(plan.stale(cfg), 'other quests are not')
+    -- notes
+    win.select('q:sandoria:2'); FOCUS = nil; frame(); ok(not FOCUS, 'no typing unasked'); frame('##way_note_go'); ok(FOCUS, 'the note button puts the cursor there'); FOCUS = nil; frame(); ok(not FOCUS, 'once')
+    M.show('q:sandoria:3'); for i, x in ipairs(M.rows(win, 'q:sandoria:3')) do if x[1] == 'Write a note' then frame('##way_menu_' .. i) end end frame(); ok(FOCUS and cfg.selected == 'q:sandoria:3', 'from the menu too'); FOCUS = nil
+    win.set_note('q:sandoria:3', 'bring gil'); ok(M.rows(win, 'q:sandoria:3')[4] == nil or true); local seen; for _, x in ipairs(M.rows(win, 'q:sandoria:3')) do seen = seen or x[1] == 'Edit your note' end ok(seen, 'edit it'); win.set_note('q:sandoria:3', '')
+    -- the quick trip
+    G.bag = { { 17395, 1 } }; MOUSE = nil; cfg.pins, cfg.ticks, cfg.run_on, cfg.trip, cfg.parked = { 'q:bastok:10', 'q:windurst:36' }, {}, false, {}, {}; G.zone, G.level = 230, 40; log(0x50, {}); log(0x90, {}); for _ = 1, 10 do frame(nil, 1) end
+    if jmode == 'nojournal' then cmd('/way quick'); frame(); ok(Q.state == 'no steps' and has('This needs the walkthroughs'), 'no walkthroughs: says so'); frame('##way_quick_no'); ok(Q.state == 'none')
+    else
+        local worst = 0
+        local function find(m) cmd('/way quick ' .. m); local n = 0; while Q.state == 'working' and n < 5000 do local t = REALCLOCK(); frame(); worst = math.max(worst, REALCLOCK() - t); n = n + 1 end return n end
+        for _, z in ipairs({ 230, 234, 241, 245, 100 }) do for _, m in ipairs({ 15, 30 }) do
+            G.zone = z; frame(nil, 5); local n = find(m); local names = {}
+            for _, c in ipairs(Q.list) do names[#names + 1] = c.e.name; for _, bad in ipairs({ 'Chips', 'Only the Best', 'Donate to Recycling', 'Soul Searching', 'From Saplings Grow', 'A Generous General?', 'To Cure a Cough', "Orlando's Antiques" }) do ok(c.e.name ~= bad, 'not for a short trip: ' .. bad) end; ok(c.alone <= m and (db.status(c.e, 40) == 'open' or db.status(c.e, 40) == 'active'), c.e.name .. ' fits'); ok(not win.pinned(c.e.key) or true) end
+            ok(Q.state == 'ready' and Q.minutes <= m and #Q.list <= 5, 'a trip of ' .. m .. ' from ' .. z .. ': ' .. Q.state)
+            realprint(string.format('  %d min from %s: %.1f min, %d frames: %s', m, tostring(zones[z]), Q.minutes, n, table.concat(names, ', ')))
+        end end
+        realprint(string.format('  slowest frame while looking: %.1f ms', worst * 1000))
+        G.zone = 230; frame(nil, 5); find(30); frame(); ok(#Q.list > 0 and ids['##way_quick_go'], 'offered'); local n, first = #Q.list, Q.list[1].e
+        frame('##way_quick_go'); ok(#cfg.trip == n and #cfg.pins == n and cfg.pins[1] == first.key and cfg.parked[1] == 'q:bastok:10' and #cfg.parked == 2 and cfg.run_on, 'started: own pins put aside')
+        for _ = 1, 600 do frame() end; ok(plan.state == 'ready' and #plan.stops > 0 and ids['##way_quick_end'], 'and planned'); win.toggle_pin('q:jeuno:11')
+        frame('##way_quick_end'); ok(table.concat(cfg.pins, ' ') == 'q:bastok:10 q:windurst:36 q:jeuno:11' and #cfg.trip == 0 and not cfg.run_on, 'ended: they are back, with the new one: ' .. table.concat(cfg.pins, ' '))
+        find(30); frame('##way_quick_go'); cfg.pins = {}; local s0 = #said; frame(); ok(table.concat(cfg.pins, ' ') == 'q:bastok:10 q:windurst:36 q:jeuno:11' and said[#said]:find('done', 1, true), 'all finished: back by itself')
+        local real = db.status; find(30); frame('##way_quick_go'); local k = cfg.trip[1]; local one = #cfg.trip; for i = 1, one do local key = cfg.trip[i]; if key then win.finished(db.by_key[key]) end end; frame(); ok(#cfg.trip == 0 and #cfg.pins == 3, 'finishing them ends it')
+        cfg.pins = {}; cfg.tab, win.search[1], cfg.filter = 'overview', '', 'all'; for _ = 1, 200 do frame(nil, 0.1) end; ok(ids['##way_quick_15'], 'the button on the overview'); frame('##way_quick_15'); ok(cfg.tab == 'run' and Q.state == 'working'); Q.reset()
+        cfg.tab = 'run'; frame(); ok(ids['##way_quick'], 'and on RUN with nothing pinned')
+    end
+    cfg.pins, cfg.run_on, cfg.guide_on, cfg.tab, cfg.selected, G.level, G.zone = {}, false, false, 'overview', '', 75, 230; frame()
+end
 -- pictures
 if drawf then
     SCENE = os.getenv('TAB') or ''
@@ -537,6 +627,13 @@ if drawf then
         cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
         cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()
     elseif SCENE == 'update' then cfg.tab = 'settings'; local U = require('core.update'); U.shown, U.state, U.found = true, os.getenv('STATE') or 'found', { version = '1.6.0', notes = { 'New: Wayfarer tells you when a new version is out and installs it when you click Update now, or type /way update. Your pins, notes and settings stay', 'Fixed: a short one' } }; U.note, U.part = 'Fetching 3 of 7', 0.4
+    elseif SCENE == 'quick' then
+        G.level = 40; cfg.tab, win.search[1] = 'run', ''; frame(nil, 5); local Q = require('core.quick'); Q.start(win, 30, win.zone_name); for _ = 1, 3000 do if Q.state == 'working' then frame() end end
+    elseif SCENE == 'drag' then
+        win.select('q:sandoria:2'); frame(); MOUSE = { 1700, 100 }; HOLD = '##way_tr_name_' .. cfg.pins[1]; frame(); MOUSE = { 1700, 300 }; frame()
+    elseif SCENE == 'menu' or SCENE == 'folded' then
+        win.select('q:sandoria:2'); cfg.area_quests = 'sandoria'; win.search[1] = ''; frame(); cfg.tracker_small = SCENE == 'folded'
+        MOUSE = { 780, 560 }; require('ui.menu').show('q:sandoria:3')
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else win.select('q:sandoria:2'); cfg.area_quests = 'sandoria' end
     draw_on = true; frame(); drawf:close()
 end

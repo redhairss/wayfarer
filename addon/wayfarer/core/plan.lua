@@ -62,9 +62,10 @@ local function chain(e, cfg, lvl, zone_name_of)
     return out
 end
 
-local function plan(cfg, ctx, zone_name_of)
+-- the keys' stops in a short order: stops, total yalms, what was left out (in a coroutine; fields: kept between calls)
+local function plan(keys, cfg, ctx, zone_name_of, fields)
     local chains, skipped = {}, {}
-    for _, key in ipairs(cfg.pins) do
+    for _, key in ipairs(keys) do
         local e = db.by_key[key]
         if e then
             local c = chain(e, cfg, ctx.level, zone_name_of)
@@ -76,7 +77,7 @@ local function plan(cfg, ctx, zone_name_of)
     local all = {}
     for _, c in ipairs(chains) do for _, s in ipairs(c) do all[#all + 1] = s; s.id = #all end end
     local cost = { [0] = {} }
-    local fields = {}
+    fields = fields or {}
     local here = { zone_id = ctx.zone_id, x = ctx.x, y = ctx.y }
     for i = 0, #all do
         local a = i == 0 and here or all[i].t
@@ -152,8 +153,13 @@ local function plan(cfg, ctx, zone_name_of)
     return order, total, skipped
 end
 
-local function signature(cfg)
-    return table.concat(cfg.pins, '|')
+P.chain, P.order = chain, plan
+
+local function signature(cfg)                                 -- (which quests, in whatever order)
+    local t = {}
+    for i, k in ipairs(cfg.pins) do t[i] = k end
+    table.sort(t)
+    return table.concat(t, '|')
 end
 
 function P.start(win, zone_name_of)
@@ -161,7 +167,7 @@ function P.start(win, zone_name_of)
     if #cfg.pins == 0 or win.ctx.zone_id == nil then P.state = 'none' return end
     for k, v in pairs(win.ctx) do ctx[k] = v end               -- (where you were when it began)
     sig, P.state = signature(cfg), 'working'
-    job = coroutine.create(function() return plan(cfg, ctx, zone_name_of) end)
+    job = coroutine.create(function() return plan(cfg.pins, cfg, ctx, zone_name_of) end)
 end
 
 function P.reset()
