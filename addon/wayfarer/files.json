@@ -1,11 +1,11 @@
 {
-"version": "1.6.0",
+"version": "1.7.0",
 "notes": [
-"New: a quick trip. Pick 15, 30 or 60 minutes and Wayfarer finds short quests near you that you can do now, and plans the way",
-"New: drag quests up and down in the tracker",
-"New: right-click a quest or mission, in the lists or the tracker, for a small menu: pin, guide me, open, move to the top",
-"New: the small arrow on the tracker folds the steps away, and the tracker's width can be set",
-"New: a button and a menu line that go straight to your own note on a quest"
+"New: walkthroughs for 86 quests that had none, most of them in Jeuno",
+"New: fuller walkthroughs for 77 quests and 4 missions where steps were missing or wrong, such as the weapon skill trials, Borghertz's gloves and many job armor quests",
+"New: the arrow leads to many ??? spots and doors by their exact place",
+"Fixed: two Aht Urhgan missions led to the wrong city",
+"Changed: ticks you set on the replaced walkthroughs start over once, because the steps have new numbers. Finished quests, pins and notes stay"
 ],
 "files": {
 "LICENSE": [
@@ -13,8 +13,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-6454,
-"5cb0e3480cea7dbcc23e7eaa6bc7c5d97c653077b3aa528a276a6408e4b74c4d"
+6803,
+"8a405aae751d6c4709eb478ce2de9ee2d8ab68c53cd163c7a378ba526161c562"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -184,6 +184,10 @@
 170364,
 "ee265c1c9728be9491c7f0d7fcdcb2f97bc35040a6dc1f9815265cee333e155b"
 ],
+"cdata/fuller.lua": [
+65375,
+"4b66f40d06f17a9e14ab704bbe811f21c312923d65b4ee0da8ee9926fa3030de"
+],
 "cdata/npcs.lua": [
 28145,
 "5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
@@ -195,6 +199,10 @@
 "cdata/server_quests.lua": [
 97225,
 "1ffa9d5cdfdfd1aa53ff36f942f7abc0421ed2a594587f312cdf5526328e9ea3"
+],
+"cdata/walkthroughs.lua": [
+46787,
+"67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
 ],
 "cdata/zone_levels.lua": [
 4844,
@@ -213,8 +221,8 @@
 "3ac050c2641cc0d720f745d84867b69760822eef6d663c7a19ad3a8992162018"
 ],
 "core/db.lua": [
-17696,
-"1e13423bc4644957b1ed3d65505a8d60b07700bb23477075c9c7f9e269038d79"
+20962,
+"ff6116f1f76878f1c201526ea75f0bb8a4e87b3af213fcdb1405fd91381bfbc5"
 ],
 "core/fame.lua": [
 5494,
@@ -225,8 +233,8 @@
 "ebb3c6fcbdedbcb3134e347e784070f0aa6a44c08fd50d3ed6e3d16340552cee"
 ],
 "core/guide.lua": [
-12464,
-"21654fca568e73a89bd8f54495a537d0c4f2914fc75ede79d7bed1e0f7f5f63f"
+13448,
+"f9a0157404617d7008122e3b3919c469105806270704596a1927221dd31c12b1"
 ],
 "core/miles.lua": [
 4242,
@@ -325,12 +333,12 @@
 "6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
 ],
 "ui/window.lua": [
-40806,
-"ddf1737a40aa588465525896f5e4351df8ac133af8adc14d18d35afb14f61281"
+40906,
+"0b0dc62e6b1f5a3dee3cec5f0560cff964a32892021f5c0d1147ebef930b876c"
 ],
 "wayfarer.lua": [
-20904,
-"8e20f0f4aac635e53c28a5df1fd30dd27961d4a5b34948a83d16bb75d27461f8"
+21409,
+"240a6565442978a50c24d5f3a6973fcb47d9de5b7371df089c1efb95b8181118"
 ]
 }
 }

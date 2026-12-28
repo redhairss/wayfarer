@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+- New: walkthroughs for 86 quests that had none, most of them in Jeuno
+- New: fuller walkthroughs for 77 quests and 4 missions where steps were missing or wrong, such as the weapon skill trials, Borghertz's gloves and many job armor quests
+- New: the arrow leads to many ??? spots and doors by their exact place
+- Fixed: two Aht Urhgan missions led to the wrong city
+- Changed: ticks you set on the replaced walkthroughs start over once, because the steps have new numbers. Finished quests, pins and notes stay
+- New: these walkthroughs also show without the Journal add-on
+
 ## 1.6.0
 - New: a quick trip. Pick 15, 30 or 60 minutes and Wayfarer finds short quests near you that you can do now, and plans the way
 - New: drag quests up and down in the tracker

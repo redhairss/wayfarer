@@ -8,6 +8,8 @@ Where the details come from:
      Journal installed this part is simply empty.
   2. cdata/server_quests.lua: every quest id the XI Forever server has, with the start zone and NPCs its script
      names (tools/build_server_quests.py). It fills in quests the Journal data has no entry for.
+  3. cdata/walkthroughs.lua: Wayfarer's own walkthroughs, only for quests that have none in the Journal data.
+     cdata/fuller.lua: its own steps in place of the Journal's, for those that leave something out.
 ]]
 
 local state = require('core.state')
@@ -94,16 +96,20 @@ local function level_of(req)
     return n and tonumber(n) or nil
 end
 
+local function index(e)                                      -- (worked out once: the lists and alerts compare them often)
+    e.search = (e.name .. ' ' .. (e.npc or '') .. ' ' .. (e.zone or '') .. ' ' .. (e.reward or '')):lower()
+    e.level = e.level or level_of(e.req)
+    e.nzone, e.nnpc = znorm(e.zone), norm(e.npc)
+    e.nprereq = (e.prereq and e.prereq ~= '') and norm(e.prereq) or nil
+end
+
 local function add(e)
     local key = (e.kind == 'mission' and 'm:' or 'q:') .. e.area .. ':' .. tostring(e.id)
     if e.id ~= nil and DB.by_key[key] then
         return DB.by_key[key]
     end
     e.key = e.id ~= nil and key or ((e.kind == 'mission' and 'm:' or 'q:') .. e.area .. ':' .. (e.jid or e.name))
-    e.search = (e.name .. ' ' .. (e.npc or '') .. ' ' .. (e.zone or '') .. ' ' .. (e.reward or '')):lower()
-    e.level = e.level or level_of(e.req)
-    e.nzone, e.nnpc = znorm(e.zone), norm(e.npc)            -- (worked out once: the lists and alerts compare them often)
-    e.nprereq = (e.prereq and e.prereq ~= '') and norm(e.prereq) or nil
+    index(e)
     DB.entries[#DB.entries + 1] = e
     DB.by_key[e.key] = e
     return e
@@ -203,6 +209,50 @@ function DB.load(addon_path, install_path)
         end
     else
         DB.problems[#DB.problems + 1] = 'server_quests.lua: ' .. tostring(server)
+    end
+
+    -- our own walkthroughs: where there is none, and fuller ones where the Journal's leave something out
+    DB.step_spot = {}                                          -- a step's text -> the spot it leads to, when that has no name
+    DB.fuller = {}                                             -- the keys whose Journal steps were replaced
+    for _, file in ipairs({ 'walkthroughs.lua', 'fuller.lua' }) do
+        local ok4, own = pcall(dofile, addon_path .. 'cdata' .. SEP .. file)
+        if ok4 and type(own) == 'table' then
+            for key, o in pairs(own.quests) do
+                local e = DB.by_key[key]
+                local none = e and (#(e.steps or {}) == 0 or (#e.steps == 1 and e.steps[1]:find('not added yet', 1, true)))
+                if e and (none or own.replace) then
+                    if own.replace then DB.fuller[key] = true end
+                    e.steps, e.own = steps_of(o.steps), true
+                    for i, s in ipairs(o.steps) do if type(s) == 'table' then DB.step_spot[e.steps[i]] = s.at end end
+                    if e.src == 'server' then                  -- (the server's names have no apostrophes, its NPC may be another one)
+                        e.name, e.npc, e.zone = o.name or e.name, o.npc or e.npc, o.zone or e.zone
+                    end
+                    if own.replace and not o.npc and e.kind == 'quest' and (e.src == 'server' or not e.npc or e.npc == '') then
+                        local first = o.steps[1]               -- (nobody known to start it, or only a guess: the one its first step names)
+                        local text, at = type(first) == 'table' and first[1] or first, type(first) == 'table' and first.at or nil
+                        local who = at and at[5] or nil
+                        for _, n in ipairs(who and {} or own.names) do if text:find(n, 1, true) and #n > #(who or '') then who = n end end
+                        e.npc = who or e.npc
+                    elseif own.replace and o.npc then
+                        e.npc = o.npc
+                    end
+                    for _, k in ipairs({ 'loc', 'req', 'prereq', 'items', 'reward', 'fame' }) do
+                        if e[k] == nil or e[k] == '' then e[k] = o[k] end
+                    end
+                    if none then e.level = nil end
+                    index(e)
+                end
+            end
+            for name, list in pairs(own.npcs) do
+                local n = norm(name)
+                if DB.npc_pos[n] == nil then DB.npc_pos[n] = list; DB.npc_names[#DB.npc_names + 1] = name end
+            end
+            local seen = {}                                    -- (people named in these steps that npcs.lua places)
+            for _, n in ipairs(DB.npc_names) do seen[norm(n)] = true end
+            for _, n in ipairs(own.names) do if not seen[norm(n)] then DB.npc_names[#DB.npc_names + 1] = n end end
+        else
+            DB.problems[#DB.problems + 1] = file .. ': ' .. tostring(own)
+        end
     end
 
     local ok3, levels = pcall(dofile, addon_path .. 'cdata' .. SEP .. 'zone_levels.lua')

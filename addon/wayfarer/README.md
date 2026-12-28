@@ -17,12 +17,13 @@ A quest and mission journal: what you've done, what you're on, what you can take
 ## What it needs
 
 - XI Forever Offline. The marker and the line on the ground need VanaCore; the line also needs the server on the same PC.
-- **Kxteel's Journal add-on, installed (it doesn't have to be loaded).** The walkthrough steps, rewards and missions are read from its files. Without it you get the server's quest list, statuses, start NPCs and the arrow to them, but no steps and no missions.
+- **Kxteel's Journal add-on, installed (it doesn't have to be loaded).** Most walkthroughs, the rewards and the missions are read from its files. Without it you get the server's quest list, statuses, start NPCs, the arrow to them and Wayfarer's own walkthroughs (about 160 quests), but no missions.
+- Wayfarer's own walkthroughs fill the quests Journal has no steps for, most of them in Jeuno, and replace some where steps were missing or wrong. These pages say "Wayfarer's steps".
 - With the Mistglass add-on installed, Wayfarer wears its look and follows the skin you pick there with `/mist skin` (the painted skins need Mistglass 0.17.0 or later). `/way look` switches to the classic look.
 
 ## Install
 
-Download `wayfarer-1.6.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.7.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -76,4 +77,4 @@ Most of these are on the SETTINGS tab as well.
 
 ## Credits
 
-Quest list, NPC places, zone exits: [LandSandBoat](https://github.com/LandSandBoat/server) (GPLv3). Walkthroughs: [Journal](https://github.com/Kxteel/ffxi-journal) by Kxteel, read from your copy, not included. Font: TeX Gyre Adventor by GUST. The banners are AI-made (Krea). Licence: GPLv3.
+Quest list, NPC places, zone exits: [LandSandBoat](https://github.com/LandSandBoat/server) (GPLv3). Walkthroughs: [Journal](https://github.com/Kxteel/ffxi-journal) by Kxteel, read from your copy, not included. Wayfarer's own walkthroughs are in our own words, checked against [BG-Wiki](https://www.bg-wiki.com) and the server's scripts. Font: TeX Gyre Adventor by GUST. The banners are AI-made (Krea). Licence: GPLv3.

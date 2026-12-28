@@ -667,6 +667,8 @@ local function detail(dl)
     end
     if e.scripted == false and s == 'unknown' then
         px = px + S.pill(dl, px, py, 'Not on this server', S.over('locked')) + 6
+    elseif e.own then
+        px = px + S.pill(dl, px, py, "Wayfarer's steps", S.over('faint')) + 6
     elseif e.src == 'server' then
         px = px + S.pill(dl, px, py, 'Server data', S.over('faint')) + 6
     end

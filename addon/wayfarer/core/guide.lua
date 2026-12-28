@@ -78,6 +78,13 @@ local function npcs_in(text)
     return found
 end
 
+-- a step of our own that leads to a spot without a name (a ???, a door): cdata/walkthroughs.lua
+local function spot_target(e, step, zone_name_of)
+    local p = db.step_spot and db.step_spot[step]
+    return p and { key = e.key, label = e.name, npc = p[5] or step:find('???', 1, true) and '???' or 'this spot', zone_id = p[1], zone = zone_name_of(p[1]) or '?',
+                   x = p[2], y = p[3], z = p[4], kind = 'npc', why = 'step', fixed = true } or nil
+end
+
 local function zone_in(text)
     local t = words(text)
     for _, z in ipairs(zone_index) do
@@ -162,6 +169,8 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
     end
     local _, step = db.current_step(e, ticks)
     if step then
+        local spot = spot_target(e, step, zone_name_of)
+        if spot then return spot end
         local named = npcs_in(step)
         local z = zone_in(step)
         for _, n in ipairs(named) do                           -- someone named here, in this zone
@@ -200,8 +209,17 @@ function G.place_of(e, step, zone_name_of)
                  x = p[2], y = p[3], z = p[4], kind = 'npc', why = step and 'step' or 'start' }
     end
     if step == nil then
-        return e.npc and e.npc ~= '' and npc(e.npc) or nil
+        local t = e.npc and e.npc ~= '' and npc(e.npc) or nil
+        if t == nil and e.own then                             -- (it starts at a door or on entering a zone: where the first steps lead)
+            for i = 1, math.min(2, #e.steps) do
+                t = t or G.place_of(e, e.steps[i], zone_name_of)
+            end
+            if t then t.why = 'start' end
+        end
+        return t
     end
+    local spot = spot_target(e, step, zone_name_of)
+    if spot then return spot end
     local z = zone_in(step)
     for _, n in ipairs(npcs_in(step)) do
         local t = npc(n.name, z and z.id)

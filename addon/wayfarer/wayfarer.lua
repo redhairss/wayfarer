@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.6.0'
+addon.version = '1.7.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -92,6 +92,7 @@ local defaults = T{
     go_spells = true,
     crystals = T{},          -- the Home Points and Survival Guides you have, as the game last said
     fame = T{},              -- core/fame.lua
+    steps_seen = 0,          -- the ticks fit this edition of cdata/fuller.lua (fit_ticks)
     jobs = 0,                -- the jobs open to you, one bit each (core/unlocks.lua)
     unlock_page = 'jobs',
     wallet_on = false,       -- the CURRENCY and STATS tabs may ask the server (core/wallet.lua, core/stats.lua)
@@ -204,6 +205,16 @@ local function read_data()
     quick.reset()
 end
 
+-- ticks are kept by step number: where the steps were replaced, old ticks would sit on the wrong ones (once per character)
+local STEPS = 1
+local function fit_ticks()
+    if cfg.steps_seen ~= STEPS and db.by_key ~= nil and next(db.fuller or {}) then
+        for key in pairs(db.fuller) do cfg.ticks[key] = nil end
+        cfg.steps_seen = STEPS
+        save_soon()
+    end
+end
+
 local function read_game()
     local ctx = window.ctx
     pcall(function()
@@ -249,6 +260,7 @@ ashita.events.register('load', 'wayfarer_load', function()
     end
     S.load_fonts(S.addon_path)
     read_data()
+    fit_ticks()
     db.fame = fame.check
     window.zone_name = zone_name
     window.send = tell_server
@@ -276,6 +288,7 @@ end)
 settings.register('settings', 'wayfarer_settings', function(s)
     if s ~= nil then
         use(s)
+        fit_ticks()
         bind_key()
     end
 end)

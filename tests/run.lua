@@ -248,6 +248,50 @@ for i, n in pairs(gamenames.keys) do keyitem[bag.plain(n)] = i end
 local function event(ev, nums, npc, zone) G.ents[9] = { id = 900, name = npc, x = 1, y = 1 }
     local b = '\0\0\0\0' .. le(900); for i = 1, 8 do b = b .. le((nums[i] or 0) % 4294967296) end
     handlers.packet_in({ id = 0x34, data = b .. string.char(9, 0) .. le(zone):sub(1, 2) .. le(ev):sub(1, 2) .. le(ev) }) end
+-- our own walkthroughs: every quest is there, every step leads somewhere, every item is an item
+do
+    local own, guide = dofile(dir .. '/cdata/walkthroughs.lua'), require('core.guide')
+    for key, o in pairs(dofile(dir .. '/cdata/fuller.lua').quests) do ok(own.quests[key] == nil, 'in one file only: ' .. key); own.quests[key] = o end
+    local n, steps, lost, seen = 0, 0, {}, {}
+    local PLACELESS = { ['Save up'] = 1, ['Open your key items'] = 1, ['Find that item'] = 1, ['If you lose'] = 1 }
+    for key, o in pairs(own.quests) do
+        local e = db.by_key[key]
+        ok(e ~= nil or (jmode == 'nojournal' and (key == 'q:bastok:82' or key:sub(1, 2) == 'm:')), 'a quest for ' .. key)
+        if e and e.own then
+            n = n + 1
+            ok(e.scripted ~= false, key .. ' can be taken on the server')
+            ok(e.kind == 'mission' or guide.place_of(e, nil, function(z) return zones[z] end) or e.npc == "Yve'noile", key .. ' starts somewhere: ' .. tostring(e.npc))
+            if e.prereq then ok(db.by_name[db.norm(e.prereq)], key .. ' follows a quest that is there: ' .. e.prereq) end
+            for i, s in ipairs(e.steps) do
+                steps = steps + 1
+                ok(not seen[s] or seen[s] == (type(o.steps[i]) == 'table' and table.concat(o.steps[i].at or {}, ' ') or ''), 'one spot only for: ' .. s:sub(1, 60)); seen[s] = type(o.steps[i]) == 'table' and table.concat(o.steps[i].at or {}, ' ') or ''
+                ok(#s < 420, 'not too long: ' .. key .. ' ' .. i)
+                local p, r = guide.place_of(e, s, function(z) return zones[z] end), needs.read(s)
+                if r.unsure then lost[#lost + 1] = key .. ' ' .. i .. ' item?  ' .. s:sub(1, 110) end
+                if p == nil and #r.get == 0 then lost[#lost + 1] = key .. ' ' .. i .. ' place? ' .. s:sub(1, 110) end
+                if os.getenv('OWN') then realprint(key, i, p and (p.npc or 'zone') .. ' @ ' .. p.zone or '-', (function() local t = {} for _, k in ipairs({ 'get', 'give', 'gift' }) do for _, g in ipairs(r[k]) do t[#t + 1] = k .. ':' .. g[1].name .. ' x' .. g[1].n end end for _, k in ipairs(r.kills) do t[#t + 1] = 'kill:' .. k.name .. ' x' .. k.n end return table.concat(t, ', ') end)(), s:sub(1, 70)) end
+            end
+        end
+    end
+    -- where the Journal's steps were replaced, the old ticks go once and the others stay
+    if jmode == 'journal' then
+        local fuller = dofile(dir .. '/cdata/fuller.lua').quests
+        for key in pairs(fuller) do ok(db.fuller[key] and db.by_key[key].own, 'replaced: ' .. key) end
+        ok(cfg.steps_seen == 1, 'ticks fitted at the start')
+        local t0, s0 = cfg.ticks, cfg.steps_seen
+        cfg.ticks, cfg.steps_seen = { ['q:jeuno:44'] = '1,2', ['q:sandoria:2'] = '1' }, 0
+        onset(cfg); ok(cfg.ticks['q:jeuno:44'] == nil and cfg.ticks['q:sandoria:2'] == '1', 'old ticks of replaced steps go, others stay')
+        cfg.ticks['q:jeuno:44'] = '1'; onset(cfg); ok(cfg.ticks['q:jeuno:44'] == '1', 'only once')
+        cfg.ticks, cfg.steps_seen = t0, s0
+        ok(db.by_key['q:bastok:78'].reward ~= nil, 'the rest of the entry stays')
+    end
+    realprint('own walkthroughs: ' .. n .. ', steps ' .. steps .. ', unclear ' .. #lost); if os.getenv('OWN') then for _, l in ipairs(lost) do realprint('  ' .. l) end end
+    ok(n >= 150, 'own walkthroughs loaded: ' .. n)
+    if jmode == 'journal' then
+        for _, e in ipairs(db.entries) do local a = db.area(e.kind, e.area)
+            if e.kind == 'quest' and a.era and e.scripted == true and e.id then ok(#(e.steps or {}) > 0, 'steps for ' .. e.key .. ' ' .. e.name) end end
+    end
+end
 -- fame
 local fq; for _, e in ipairs(db.entries) do if e.fame and e.fame[1] == 'windurst' and e.fame[2] == 4 and e.scripted ~= false and not e.nprereq and (e.level or 1) <= 75 then fq = fq or e end end
 ok(fq and fame.check(fq) == 'unknown' and db.status(fq, 75) == 'open', 'fame never read: still offered')
@@ -634,7 +678,7 @@ if drawf then
     elseif SCENE == 'menu' or SCENE == 'folded' then
         win.select('q:sandoria:2'); cfg.area_quests = 'sandoria'; win.search[1] = ''; frame(); cfg.tracker_small = SCENE == 'folded'
         MOUSE = { 780, 560 }; require('ui.menu').show('q:sandoria:3')
-    elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else win.select('q:sandoria:2'); cfg.area_quests = 'sandoria' end
+    elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else local k = os.getenv('PAGE_OF') or 'q:sandoria:2'; win.select(k); cfg.area_quests = k:match(':(%a+):') end
     draw_on = true; frame(); drawf:close()
 end
 realprint('frames over 8 ms: ' .. #SLOW .. '  ' .. table.concat(SLOW, '; '):sub(1, 1500)); handlers.unload(); ok(cmds[#cmds]:find('^/unbind'), 'the key is let go'); ok(saved > 0, 'settings saved')
