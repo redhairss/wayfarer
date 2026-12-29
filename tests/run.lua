@@ -108,7 +108,8 @@ local function clip() for i = #st, 1, -1 do local t = st[i]; if t[6][1] > 0 and 
 NOEND = {}; SCROLL, more = {}, {}          -- how far a child is scrolled, and how far it can be (by its name)
 function I.GetScrollY() return SCROLL[st[#st][7]] or 0 end
 function I.GetScrollMaxY() local t = st[#st]; local m = math.max(0, cy + I.GetScrollY() - t[2] - t[6][2]); more[t[7]] = m; return m end
-function I.BeginChild(id, s) depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id, maxb = MAXB }; MAXB, SETY = cy, nil; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
+if os.getenv('ASHITA43') then ImGuiChildFlags_None = 0 end          -- (Ashita 4.3 has the name, and takes no true or false here; older ones take nothing else)
+function I.BeginChild(id, s, flags) assert(type(id) == 'string' and type(s) == 'table' and type(flags) == (os.getenv('ASHITA43') and 'number' or 'boolean'), 'sol: no matching function call takes this number of arguments and the specified types'); depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id, maxb = MAXB }; MAXB, SETY = cy, nil; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
 function I.EndChild() if cy == SETY and cy > MAXB + 0.5 then NOEND[st[#st][7]] = true end depth.child = depth.child - 1; local t = table.remove(st); MAXB, SETY = t.maxb, nil; clip(); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
 function I.GetWindowPos() return wx, wy end
 function I.GetWindowSize() return ww, wh end

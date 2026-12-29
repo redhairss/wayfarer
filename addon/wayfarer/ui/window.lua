@@ -560,7 +560,7 @@ local function middle_column(dl)
     if W.search[1] ~= '' then scopes(dl) end
     filters(dl)
     local list = current_list()
-    imgui.BeginChild('##way_list_scroll', { 0, 0 }, false)
+    S.child('##way_list_scroll', { 0, 0 })
     local ldl = imgui.GetWindowDrawList()
     if W.cfg.tab == 'overview' and W.search[1] == '' and W.cfg.filter == 'all' then suggestions(ldl) end
     if #list == 0 then
@@ -708,7 +708,7 @@ local function detail(dl)
     end
     imgui.SetCursorScreenPos({ bx, by + 36 })
 
-    imgui.BeginChild('##way_sheet', { 0, 0 }, false)
+    S.child('##way_sheet', { 0, 0 })
     imgui.PushTextWrapPos(0)
     if e.kind == 'mission' then
         info_row('Type', e.mtype)
@@ -810,7 +810,7 @@ local function detail(dl)
     local typed
     if W.note_focus == e.key then                              -- (asked for: scroll here and start typing)
         if imgui.SetScrollHereY then imgui.SetScrollHereY(0.3) end
-        if imgui.SetKeyboardFocusHere then imgui.SetKeyboardFocusHere() end
+        if imgui.SetKeyboardFocusHere then pcall(imgui.SetKeyboardFocusHere) end
     end
     W.note_focus = nil
     if imgui.InputTextMultiline then
@@ -1000,26 +1000,26 @@ function W.draw()
         local full = cfg.tab == 'hunts' and pages.hunts or W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
         if full then
             imgui.SetCursorScreenPos({ x + 24, y + top })
-            imgui.BeginChild('##way_page_' .. cfg.tab, { w - 48, ch }, false)
+            S.child('##way_page_' .. cfg.tab, { w - 48, ch })
             full(W, w - 48, ch)
             imgui.EndChild()
         else
         local lw, mw = 236, 340
         imgui.SetCursorScreenPos({ x + 14, y + top })
-        imgui.BeginChild('##way_left', { lw, ch }, false)
+        S.child('##way_left', { lw, ch })
         left_column(imgui.GetWindowDrawList())
         imgui.EndChild()
 
         dl:AddLine({ x + 14 + lw + 8, y + top }, { x + 14 + lw + 8, y + top + ch }, S.col(S.C.line), 1)
         imgui.SetCursorScreenPos({ x + 14 + lw + 16, y + top })
-        imgui.BeginChild('##way_mid', { mw, ch }, false)
+        S.child('##way_mid', { mw, ch })
         middle_column(imgui.GetWindowDrawList())
         imgui.EndChild()
 
         local rx = x + 14 + lw + 16 + mw + 8
         dl:AddLine({ rx, y + top }, { rx, y + top + ch }, S.col(S.C.line), 1)
         imgui.SetCursorScreenPos({ rx + 14, y + top })
-        imgui.BeginChild('##way_right', { x + w - rx - 28, ch }, false)
+        S.child('##way_right', { x + w - rx - 28, ch })
         detail(imgui.GetWindowDrawList())
         imgui.EndChild()
         end

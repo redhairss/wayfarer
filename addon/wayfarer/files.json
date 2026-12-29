@@ -1,10 +1,7 @@
 {
-"version": "1.9.0",
+"version": "1.9.1",
 "notes": [
-"New: HUNTS tab: 75 notorious monsters you call with an item, such as Fafnir, Kirin, Tinnin and Pandemonium Warden. See what each one drops, what it takes and what you already carry",
-"New: press Guide me on a hunt, and the arrow and the line on the ground lead you to the place where you trade the item",
-"New: type a piece of gear in the search box there, or `/way hunt ridill`, to find which monster drops it",
-"New: Dungeon Coins on the CURRENCY tab, on servers that send them"
+"**Fixed: the window didn't open on Ashita 4.3.** The chat said \"The window stopped\" with \"no matching function call\". Every page is fixed. With VanaCore it always worked."
 ],
 "files": {
 "LICENSE": [
@@ -13,7 +10,7 @@
 ],
 "README.md": [
 7139,
-"a3d137975c4d772099fd53cc15fccc2d37f137cdfb06d3cf162194f1900a06af"
+"247d1b60640c43420bb5dfb24446f3357124c71069e3c1510d6ab8e227e937f9"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -280,8 +277,8 @@
 "b2f10a4ad8659fab4f2b10c44e6427b2e5400184096e47c923110894a98c145d"
 ],
 "core/style.lua": [
-10077,
-"1f6e9101ccbe5cc7943c1292ea6a0d29967f96849602db9901eee4dfc7478ac6"
+10495,
+"5e7a36025b48e4cb63025caa88da741b2e3ba024f21bff84ac72e6253063bceb"
 ],
 "core/suggest.lua": [
 5509,
@@ -332,20 +329,20 @@
 "aee7a31e0d13f605d92e6aca229fabd7c785a8a3775f5d897c38904b1fd1304c"
 ],
 "ui/pages.lua": [
-35568,
-"30d287a0c8e0de00d82b4457adfb05a0a022f1254f9cc98872e8df93e9db880b"
+35392,
+"c6ac00a4968a26712a137568b9ecf0480d392977accaf5d1f7738fcf8adacda3"
 ],
 "ui/tracker.lua": [
 12823,
 "6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
 ],
 "ui/window.lua": [
-41502,
-"0a0d03ffe570f45e7f22f5f1692a9fe9fbf3b690bd0d1751a50121b2ff2d2260"
+41411,
+"637b9ba630498ecdcdd52fb138f37f2a7c21d6b802982987ca3fb480df27d192"
 ],
 "wayfarer.lua": [
 23105,
-"12699572a91fd0a5bb34c3f72f5a00fcec57499d40901d42a6ca967fcb9700d4"
+"156611d359fa3147554c1d0ee2e8ce2d874191396bb6f01f4eeea645df668f4b"
 ]
 }
 }

@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.9.0'
+addon.version = '1.9.1'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 

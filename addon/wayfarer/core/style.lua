@@ -87,6 +87,16 @@ function S.unfont(pushed)
     end
 end
 
+-- A part of a window that scrolls by itself, without a border. Ashita 4.3 (Dear ImGui 1.9x) wants a number for that and stops at
+-- `false`; older ones want `false`. Its own list of names tells which one this is. (VanaCore takes both.)
+function S.child(id, size)
+    local none = rawget(_G, 'ImGuiChildFlags_None')
+    if none == nil then
+        none = false
+    end
+    return imgui.BeginChild(id, size, none)
+end
+
 -----------------------------------
 -- pictures
 -----------------------------------

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1
+
+- **Fixed: the window didn't open on Ashita 4.3.** The chat said "The window stopped" with "no matching function call". Every page is fixed. With VanaCore it always worked.
+
 ## 1.9.0
 - New: HUNTS tab: 75 notorious monsters you call with an item, such as Fafnir, Kirin, Tinnin and Pandemonium Warden. See what each one drops, what it takes and what you already carry
 - New: press Guide me on a hunt, and the arrow and the line on the ground lead you to the place where you trade the item

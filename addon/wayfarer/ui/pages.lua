@@ -180,7 +180,7 @@ function P.run(win, w, h)
     put(dl, x + bw + 16, y + 6, S.C.dim, note, 'small')
     local lw = math.floor(w * 0.60)
     imgui.SetCursorScreenPos({ x, y + 38 })
-    imgui.BeginChild('##way_run_stops', { lw, h - 38 }, false)
+    S.child('##way_run_stops', { lw, h - 38 })
     local d1 = imgui.GetWindowDrawList()
     if plan.state ~= 'ready' then
         for _, key in ipairs(cfg.pins) do
@@ -226,7 +226,7 @@ function P.run(win, w, h)
 
     dl:AddLine({ x + lw + 10, y + 38 }, { x + lw + 10, y + h }, S.col(S.C.line), 1)
     imgui.SetCursorScreenPos({ x + lw + 22, y + 38 })
-    imgui.BeginChild('##way_run_shop', { w - lw - 22, h - 38 }, false)
+    S.child('##way_run_shop', { w - lw - 22, h - 38 })
     local d2 = imgui.GetWindowDrawList()
     title('Shopping list')
     local list = P.shopping(win)
@@ -305,7 +305,7 @@ function P.unlocks(win, w, h)
     local x, y = imgui.GetCursorScreenPos()
     local dl = imgui.GetWindowDrawList()
     local pages = P.unlock_pages(win)
-    imgui.BeginChild('##way_unl_left', { 236, h }, false)
+    S.child('##way_unl_left', { 236, h })
     local d1 = imgui.GetWindowDrawList()
     title(win.ctx.name and (win.ctx.name .. "'s unlocks") or 'Unlocks')
     local shown = pages[1]
@@ -324,7 +324,7 @@ function P.unlocks(win, w, h)
     imgui.EndChild()
     dl:AddLine({ x + 244, y }, { x + 244, y + h }, S.col(S.C.line), 1)
     imgui.SetCursorScreenPos({ x + 256, y })
-    imgui.BeginChild('##way_unl_right', { w - 256, h }, false)
+    S.child('##way_unl_right', { w - 256, h })
     local d2 = imgui.GetWindowDrawList()
     for i, r in ipairs(shown.items or {}) do
         local rx, ry, rw, hit = row(d2, '##way_unl_i' .. i, 44)
@@ -407,13 +407,13 @@ function P.progress(win, w, h)
             end
         end
     end
-    imgui.BeginChild('##way_prog_q', { cw, h }, false); areas('quest', db.QUEST_AREAS); imgui.EndChild()
+    S.child('##way_prog_q', { cw, h }); areas('quest', db.QUEST_AREAS); imgui.EndChild()
     dl:AddLine({ x + cw + 10, y }, { x + cw + 10, y + h }, S.col(S.C.line), 1)
     imgui.SetCursorScreenPos({ x + cw + 20, y })
-    imgui.BeginChild('##way_prog_m', { cw, h }, false); areas('mission', db.MISSION_AREAS); imgui.EndChild()
+    S.child('##way_prog_m', { cw, h }); areas('mission', db.MISSION_AREAS); imgui.EndChild()
     dl:AddLine({ x + cw * 2 + 30, y }, { x + cw * 2 + 30, y + h }, S.col(S.C.line), 1)
     imgui.SetCursorScreenPos({ x + cw * 2 + 40, y })
-    imgui.BeginChild('##way_prog_r', { cw, h }, false)
+    S.child('##way_prog_r', { cw, h })
     local d = imgui.GetWindowDrawList()
     title('Fame')
     for _, a in ipairs(fame.AREAS) do
@@ -454,7 +454,7 @@ function P.hunts(win, w, h)
     local x, y = imgui.GetCursorScreenPos()
     local lw = math.floor(w * 0.46)
     local groups = hunts.rows(win.search[1], cfg.all_eras, zone_of)
-    imgui.BeginChild('##way_hunt_list', { lw, h }, false)
+    S.child('##way_hunt_list', { lw, h })
     local dl = imgui.GetWindowDrawList()
     if #groups == 0 then wrapped(S.C.dim, 'No monster, gear or zone with those words. The x empties the search.') end
     for _, g in ipairs(groups) do
@@ -479,7 +479,7 @@ function P.hunts(win, w, h)
     imgui.GetWindowDrawList():AddLine({ x + lw + 10, y }, { x + lw + 10, y + h }, S.col(S.C.line), 1)
 
     imgui.SetCursorScreenPos({ x + lw + 24, y })
-    imgui.BeginChild('##way_hunt_sheet', { w - lw - 24, h }, false)
+    S.child('##way_hunt_sheet', { w - lw - 24, h })
     local m = hunts.by_name[cfg.hunt_sel or '']
     if m == nil then
         text(S.C.text, 'Monsters you call with an item')
@@ -558,7 +558,7 @@ function P.currency(win, w, h)
         local px = x + (c - 1) * (cw + 20)
         if c > 1 then dl:AddLine({ px - 10, y }, { px - 10, y + h }, S.col(S.C.line), 1) end
         imgui.SetCursorScreenPos({ px, y })
-        imgui.BeginChild('##way_cur_' .. c, { cw, h }, false)
+        S.child('##way_cur_' .. c, { cw, h })
         local d = imgui.GetWindowDrawList()
         for _, g in ipairs(cols[c]) do
             title(g[1])
@@ -638,7 +638,7 @@ function P.stats(win, w, h)
         if c > 1 then dl:AddLine({ px - 10, y }, { px - 10, y + h }, S.col(S.C.line), 1) end
         imgui.SetCursorScreenPos({ px, y })
         imgui.PushStyleColor(ImGuiCol_ScrollbarGrab, { S.C.gold[1], S.C.gold[2], S.C.gold[3], 0.45 })
-        imgui.BeginChild('##way_stats_' .. c, { cw, h }, false)
+        S.child('##way_stats_' .. c, { cw, h })
         local d = imgui.GetWindowDrawList()
         draw(d)
         if imgui.GetScrollMaxY() - imgui.GetScrollY() > 6 then      -- (an arrow at the bottom while there is more below)
