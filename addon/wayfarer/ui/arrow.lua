@@ -1,7 +1,7 @@
 --[[
 Wayfarer - ui/arrow.lua
 The quest arrow on the screen (a small YunaUI-style plate you can drag) and the name tag over the NPC.
-It follows the quest you chose with "Guide me" (the quest's page or the tracker's arrow), else your top pinned quest.
+A monster picked on the HUNTS tab goes first. Else it follows the quest you chose with "Guide me" (the quest's page or the tracker's arrow), else your top pinned quest.
 ]]
 
 local imgui = require('imgui')
@@ -11,6 +11,7 @@ local state = require('core.state')
 local guide = require('core.guide')
 local route = require('core.route')
 local plan = require('core.plan')
+local hunts = require('core.hunts')
 
 local A = {}
 
@@ -55,17 +56,20 @@ end
 
 function A.draw(win, zone_name_of)
     local cfg, ctx = win.cfg, win.ctx
-    local e, stop = A.guided(cfg, ctx.level)
+    local e, stop
+    local hunt = hunts.current(cfg)
+    if hunt then e = hunt else e, stop = A.guided(cfg, ctx.level) end
     if e == nil then
         guide.mark(nil, false)
         route.stop()
         return
     end
-    local status = db.status(e, ctx.level)
-    local sig = table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version), stop and ('run' .. stop.n) or '' }, '|')
+    local status = not hunt and db.status(e, ctx.level)
+    local sig = hunt and table.concat({ 'hunt', hunt.name, hunts.spot(cfg, hunt), zone_name_of(hunt.zone_id) or '' }, '|') or table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version), stop and ('run' .. stop.n) or '' }, '|')
     if sig ~= resolved.sig then
         local t, why
-        if stop then t = {} for k, v in pairs(stop.t) do t[k] = v end
+        if hunt then t = hunts.target(cfg, hunt, zone_name_of)
+        elseif stop then t = {} for k, v in pairs(stop.t) do t[k] = v end
         else t, why = guide.resolve(e, status, cfg.ticks, ctx, zone_name_of) end
         resolved = { sig = sig, t = t, why = why or '' }
     end
@@ -130,7 +134,7 @@ function A.draw(win, zone_name_of)
         local tx = x + 72 + ins
         y = y + ins - (ins > 0 and 2 or 0)
         local ps = S.font('small')
-        local head = stop and string.format('STOP %d OF %d  -  ', stop.n, #plan.stops) or (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
+        local head = hunt and (#hunt.spots > 1 and string.format('HUNT, SPOT %d OF %d  -  ', hunts.spot(cfg, hunt), #hunt.spots) or 'HUNT  -  ') or stop and string.format('STOP %d OF %d  -  ', stop.n, #plan.stops) or (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
         local title = S.fit(head .. e.name:upper(), w - 84 - ins * 2)
         dl:AddText({ tx, y + 9 }, S.col(S.C.accent), title)
         S.unfont(ps)
@@ -157,7 +161,7 @@ function A.draw(win, zone_name_of)
         elseif not here then
             line1, line2 = t.npc, 'In ' .. t.zone
         elseif guide.dist and guide.dist <= 4 then
-            line1, line2 = t.npc, 'Right here'
+            line1, line2 = t.npc, not hunt and 'Right here' or #hunt.spots > 1 and 'Not here? Press Next spot in HUNTS' or 'Trade the item here'
         else
             line1 = t.npc
             line2 = guide.dist and string.format('%d yalms%s', math.floor((route.left or guide.dist) + 0.5), t.live and '' or '  (map spot)') or ''
@@ -170,13 +174,12 @@ function A.draw(win, zone_name_of)
         -- click: open the quest; right-click: stop guiding
         local hov = imgui.IsWindowHovered()                   -- (no button over it, so the plate still drags)
         if hov and imgui.IsMouseClicked(1) then
-            cfg.guide_on = false
-            win.on_change()
+            if hunt then win.hunt(nil) else cfg.guide_on = false; win.on_change() end
         elseif hov and imgui.IsMouseDoubleClicked(0) then
-            win.select(e.key)
+            if hunt then cfg.tab, cfg.hunt_sel, win.search[1], win.open[1] = 'hunts', hunt.name, '', true; win.changed() else win.select(e.key) end
         end
         if hov then
-            imgui.SetTooltip('Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/way guide).')
+            imgui.SetTooltip(hunt and 'Drag to move.  Double-click: open the hunt.  Right-click: stop the hunt.' or 'Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/way guide).')
         end
     end
     imgui.End()

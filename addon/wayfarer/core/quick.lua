@@ -140,7 +140,7 @@ function Q.go(win, zone_name_of)
     for i, k in ipairs(cfg.pins) do cfg.parked[i] = k end
     cfg.pins = T{}
     for i, c in ipairs(Q.list) do cfg.pins[i], cfg.trip[i] = c.e.key, c.e.key end
-    cfg.run_on, cfg.guide_on = true, true
+    cfg.run_on, cfg.guide_on, cfg.hunt = true, true, ''
     Q.reset()
     plan.start(win, zone_name_of)
     win.changed()

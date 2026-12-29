@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+- New: HUNTS tab: 75 notorious monsters you call with an item, such as Fafnir, Kirin, Tinnin and Pandemonium Warden. See what each one drops, what it takes and what you already carry
+- New: press Guide me on a hunt, and the arrow and the line on the ground lead you to the place where you trade the item
+- New: type a piece of gear in the search box there, or `/way hunt ridill`, to find which monster drops it
+- New: Dungeon Coins on the CURRENCY tab, on servers that send them
+
 ## 1.8.0
 - New: hide during cutscenes. Turn it on in SETTINGS or with `/way cutscene`, and the window, tracker, arrow and cards stay away until the scene ends. The game doesn't tell add-ons a cutscene from an NPC talking to you, so it hides then too
 - New: with it on, cards that come up during a cutscene wait and show afterwards. Steps still tick by themselves

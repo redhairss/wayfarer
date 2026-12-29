@@ -174,6 +174,9 @@ function B.have(plain)
     return a, b
 end
 
+-- how many of this item number you carry, and how many are in storage
+function B.have_id(id) return carried[id] or 0, stored[id] or 0 end
+
 -- a key item by its name: true, false, or nil when the names aren't read yet
 function B.has_key(name)
     if not B.ready then return nil end

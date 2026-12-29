@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.8.0'
+addon.version = '1.9.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -83,6 +83,9 @@ local defaults = T{
     win_h = 660,
     guide_on = true,
     guide_key = '',
+    hunt = '',               -- the notorious monster the arrow leads to, before the quests (core/hunts.lua)
+    hunt_spot = 1,           -- which of its places, for the ones that move
+    hunt_sel = '',           -- the one open on the HUNTS tab
     guide_mark = true,
     guide_line = true,       -- the line on the ground (core/route.lua)
     autotick = true,
@@ -429,13 +432,18 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         cfg.tab = 'quests'
         window.open[1] = true
         window.changed()
+    elseif sub == 'hunt' or sub == 'hunts' then
+        window.search[1] = table.concat(args, ' ', 3)
+        cfg.tab = 'hunts'
+        window.open[1] = true
+        window.changed()
     elseif sub == 'run' then
         if #cfg.pins == 0 then
             say('Pin some quests first: right-click one in the QUESTS tab.')
         else
             cfg.run_on = not cfg.run_on
             if cfg.run_on then
-                cfg.guide_on = true
+                cfg.guide_on, cfg.hunt = true, ''
                 plan.start(window, zone_name)
             end
             say(cfg.run_on and 'Following your run: the arrow goes to each stop in turn.' or 'Stopped following the run.')
@@ -500,6 +508,7 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         if sub ~= 'help' then say('There is no /way ' .. sub .. '. These work:') end
         for _, line in ipairs({
             '/way opens the window. /way find WORDS searches, /way reward WORDS looks in the rewards.',
+            '/way hunt WORDS finds a notorious monster you call with an item, by its name or its gear.',
             '/way run plans your pinned quests as one trip. /way quick 15 finds a trip of 15 minutes, again ends it.',
             'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick, cutscene',
             '/way key ^j sets the key (^ is Ctrl, ! is Alt), /way key off takes it away.',

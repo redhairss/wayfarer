@@ -2,7 +2,7 @@
 Wayfarer - ui/window.lua
 The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
 the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, notes, pin to the tracker).
-The full-width pages (RUN, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua.
+The full-width pages (RUN, HUNTS, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua.
 ]]
 
 local imgui = require('imgui')
@@ -16,6 +16,7 @@ local suggest = require('core.suggest')
 local pages = require('ui.pages')
 local menu = require('ui.menu')
 local quick = require('core.quick')
+local hunts = require('core.hunts')
 
 local W = {}
 
@@ -34,6 +35,7 @@ local TABS = {
     { key = 'quests', text = 'QUESTS' },
     { key = 'here', text = 'THIS ZONE' },
     { key = 'run', text = 'RUN' },
+    { key = 'hunts', text = 'HUNTS' },
     { key = 'unlocks', text = 'UNLOCKS' },
     { key = 'progress', text = 'PROGRESS' },
     { key = 'currency', text = 'CURRENCY', server = true },
@@ -125,11 +127,23 @@ end
 
 -- the quest the arrow follows (nil: stop)
 function W.guide(key)
+    hunts.stop(W.cfg)
     if key then
         W.cfg.guide_key, W.cfg.guide_on, W.cfg.run_on = key, true, false
     else
         W.cfg.guide_key, W.cfg.guide_on = '', false
     end
+    changed()
+end
+
+-- a notorious monster's place, before any quest (nil: stop, and back to the quests)
+function W.hunt(name)
+    if name then hunts.follow(W.cfg, name) else hunts.stop(W.cfg) end
+    changed()
+end
+
+function W.hunt_next()
+    hunts.next_spot(W.cfg)
     changed()
 end
 
@@ -278,7 +292,7 @@ local function header(dl, x, y, w)
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
     imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 12, 4 })
     if imgui.InputTextWithHint then
-        imgui.InputTextWithHint('##way_search', 'Search quests, NPCs, rewards...', W.search, 64)
+        imgui.InputTextWithHint('##way_search', W.cfg.tab == 'hunts' and 'Search monsters, gear, zones...' or 'Search quests, NPCs, rewards...', W.search, 64)
     else
         imgui.InputText('##way_search', W.search, 64)
     end
@@ -983,7 +997,7 @@ function W.draw()
 
         local top = 98
         local ch = h - top - 14
-        local full = W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
+        local full = cfg.tab == 'hunts' and pages.hunts or W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
         if full then
             imgui.SetCursorScreenPos({ x + 24, y + top })
             imgui.BeginChild('##way_page_' .. cfg.tab, { w - 48, ch }, false)

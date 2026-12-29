@@ -10,7 +10,7 @@ W.EVERY = 10             -- seconds between two looks while the tab is open
 
 -- { word, name, where it goes }
 W.GROUPS = {
-    { 'Marks', { { 'bm', 'Battle Marks', 'AF Exchange, in the cities' }, { 'rm', 'Relic Marks', 'Rush Marshal, Ru\'Lude Gardens' } } },
+    { 'Marks', { { 'bm', 'Battle Marks', 'AF Exchange, in the cities' }, { 'rm', 'Relic Marks', 'Rush Marshal, Ru\'Lude Gardens' }, { 'dc', 'Dungeon Coins', 'Dungeon Guide, or !dungeon shop' } } },
     { 'Dynamis coins', { { 'bronze', 'Bronzepieces', 'Dynamis Keeper, in the cities' }, { 'shell', 'Whiteshells', 'Dynamis Keeper, in the cities' }, { 'byne', 'Byne Bills', 'Dynamis Keeper, in the cities' } } },
     { 'Money and points', { { 'gil', 'Gil' }, { 'cp', 'Conquest Points' }, { 'is', 'Imperial Standing' }, { 'allied', 'Allied Notes' }, { 'valor', 'Valor Points' }, { 'cruor', 'Cruor' }, { 'spark', 'Sparks of Eminence' }, { 'login', 'Login Points' } } },
     { 'Seals and coins', { { 'bseal', 'Beastmen\'s Seals' }, { 'kseal', 'Kindred\'s Seals' }, { 'kcrest', 'Kindred\'s Crests' }, { 'abc', 'Ancient Beastcoins' } } },

@@ -1,6 +1,6 @@
 --[[
 Wayfarer - ui/pages.lua
-The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), UNLOCKS, PROGRESS,
+The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), HUNTS, UNLOCKS, PROGRESS,
 CURRENCY and STATS.
 ]]
 local imgui = require('imgui')
@@ -15,6 +15,7 @@ local unlocks = require('core.unlocks')
 local wallet = require('core.wallet')
 local stats = require('core.stats')
 local miles = require('core.miles')
+local hunts = require('core.hunts')
 
 local P = {}
 
@@ -168,7 +169,7 @@ function P.run(win, w, h)
         bw = bw + 10 + fw
         if hit then
             cfg.run_on = not cfg.run_on
-            if cfg.run_on then cfg.guide_on = true end
+            if cfg.run_on then cfg.guide_on, cfg.hunt = true, '' end
             win.changed()
         end
     end
@@ -441,6 +442,80 @@ function P.progress(win, w, h)
         end
     end
     if not any then wrapped(S.C.faint, 'What you finish from now on shows here.') end
+    imgui.EndChild()
+end
+
+-----------------------------------
+-- HUNTS
+-----------------------------------
+function P.hunts(win, w, h)
+    local cfg = win.cfg
+    local zone_of = win.zone_name or function() return nil end
+    local x, y = imgui.GetCursorScreenPos()
+    local lw = math.floor(w * 0.46)
+    local groups = hunts.rows(win.search[1], cfg.all_eras, zone_of)
+    imgui.BeginChild('##way_hunt_list', { lw, h }, false)
+    local dl = imgui.GetWindowDrawList()
+    if #groups == 0 then wrapped(S.C.dim, 'No monster, gear or zone with those words. The x empties the search.') end
+    for _, g in ipairs(groups) do
+        title(g.title)
+        for _, m in ipairs(g.list) do
+            local rx, ry, rw, clicked = row(dl, '##way_hunt_' .. m.name, 42, cfg.hunt_sel == m.name)
+            local ready, on = hunts.ready(m), cfg.hunt == m.name
+            local tag = on and 'Guiding' or ready and 'You have it' or ''
+            put(dl, rx + 10, ry + 3, S.C.text, fit(m.name, rw - 120))
+            put(dl, rx + 10, ry + 23, S.C.dim, fit(m.gear, rw - 24, 'small'), 'small')
+            if tag ~= '' then
+                local p = S.font('small')
+                local tw = imgui.CalcTextSize(tag)
+                S.unfont(p)
+                put(dl, rx + rw - tw - 12, ry + 5, on and S.C.accent or S.C.done, tag, 'small')
+            end
+            if clicked then cfg.hunt_sel = m.name; win.changed() end
+        end
+        imgui.Dummy({ 1, 6 })
+    end
+    imgui.EndChild()
+    imgui.GetWindowDrawList():AddLine({ x + lw + 10, y }, { x + lw + 10, y + h }, S.col(S.C.line), 1)
+
+    imgui.SetCursorScreenPos({ x + lw + 24, y })
+    imgui.BeginChild('##way_hunt_sheet', { w - lw - 24, h }, false)
+    local m = hunts.by_name[cfg.hunt_sel or '']
+    if m == nil then
+        text(S.C.text, 'Monsters you call with an item')
+        wrapped(S.C.dim, 'Pick one to see what it drops, what it takes and where to trade it. Guide me leads you there.')
+        wrapped(S.C.dim, 'Looking for one piece of gear? Type its name in the search box.')
+    else
+        local p = S.font('title')
+        text(S.C.text, m.name)
+        S.unfont(p)
+        small(S.C.dim, m.group .. '  -  ' .. (zone_of(m.zone_id) or '?'))
+        imgui.Dummy({ 1, 6 })
+        title('Trade it')
+        for _, i in ipairs(m.items) do
+            local n, kept = bag.have_id(i[2])
+            text(n >= i[3] and S.C.done or S.C.text, string.format('%s  %d/%d', i[1], math.min(n, i[3]), i[3]))
+            if n < i[3] and kept > 0 then small(S.C.gold, kept .. ' in storage') end
+        end
+        small(S.C.faint, 'Servers with the Dungeons mod: the Dungeon Guide sells it for coins.')
+        imgui.Dummy({ 1, 6 })
+        title('Can drop')
+        for piece in m.gear:gmatch('[^,]+') do text(S.C.text, (piece:gsub('^ ', ''):gsub('^%l', string.upper))) end
+        imgui.Dummy({ 1, 6 })
+        title('Where')
+        wrapped(S.C.text, #m.spots > 1 and string.format('A ??? in %s, in one of %d places. It moves after each fight.', zone_of(m.zone_id) or '?', #m.spots)
+            or string.format('%s in %s.', m.name == 'Bugbear Matman' and 'The Moblin Showman' or 'A ???', zone_of(m.zone_id) or '?'))
+        imgui.Dummy({ 1, 6 })
+        local bx, by = imgui.GetCursorScreenPos()
+        local on = cfg.guide_on and cfg.hunt == m.name
+        local hit, bw = S.button('##way_hunt_go', on and 'Stop guiding' or 'Guide me', bx, by, S.C.accent)
+        if hit then win.hunt(not on and m.name or nil) end
+        if on and #m.spots > 1 then
+            if S.button('##way_hunt_next', string.format('Next spot (%d of %d)', hunts.spot(cfg, m), #m.spots), bx + bw + 10, by, S.C.accent) then win.hunt_next() end
+        end
+        imgui.SetCursorScreenPos({ bx, by + 34 })
+        imgui.Dummy({ 1, 1 })
+    end
     imgui.EndChild()
 end
 

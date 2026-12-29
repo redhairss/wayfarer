@@ -403,7 +403,7 @@ do
     local n0 = #cmds; cfg.tab, win.search[1] = 'currency', ''; for _ = 1, 100 do frame(nil, 0.2) end; ok(#cmds == n0 and cfg.tab == 'overview' and not ids['##way_tab_currency'] and not ids['##way_tab_stats'], 'asks nothing before it is turned on, and the two tabs stay away')
     cfg.tab = 'settings'; frame(); frame('CURRENCY and STATS tabs##way_set_wallet_on'); frame('##way_tab_currency'); frame(); ok(cfg.wallet_on and cmds[#cmds] == 'quiet !wallet' and #cmds == n0 + 1, 'then once, not in the chat'); ok(has('Asking the server'), 'asking')
     ok(hear('\30\1[WF:C]bm:1260,rm:14,bronze:0,shell:0,byne:20,gil:1234567\30\1') and hear('[WF:C]cp:205402,fire:67') and hear('[WF:C]end'), 'hidden'); frame()
-    ok(has('Battle Marks') and has('1,260') and has('Relic Marks') and has('1,234,567') and has('Bronzepieces') and has('205,402') and not has('Zeni'), 'shown')
+    ok(has('Battle Marks') and has('1,260') and has('Relic Marks') and has('Dungeon Coins') and has('1,234,567') and has('Bronzepieces') and has('205,402') and not has('Zeni'), 'shown')
     ok(not hear('Tovan : [WF:C]bm:1') and not hear('look at my !wallet now'), 'talk is left alone')
     n0 = #cmds; for _ = 1, 40 do frame(nil, 0.1) end; ok(#cmds == n0, 'not asked again at once'); for _ = 1, 110 do frame(nil, 0.1) end; ok(#cmds == n0 + 1, 'again after a while')
     hear('[WF:C]bm:1290,rm:14,bronze:0,shell:0,byne:20,bag_byne:100,gil:1234000'); hear('[WF:C]end'); frame(); ok(has('+30') and has('-567') and has('+100') and has('and 100 in your bag'), 'what was earned')
@@ -417,6 +417,28 @@ do
     cfg.tab = 'quests'; n0 = #cmds; for _ = 1, 150 do frame(nil, 0.2) end; ok(#cmds == n0, 'quiet on another tab'); cfg.tab = 'currency'
     wa.reset(); n0 = #cmds; for _ = 1, 200 do frame(nil, 0.2) end; ok(#cmds == n0 + 3 and cmds[#cmds] == '/say !wallet' and has('did not answer'), 'three tries on a server without it, the last one typed'); frame('##way_wallet_again'); frame(); ok(#cmds == n0 + 4, 'ask again')
     wa.reset(); cfg.wallet_on = false; cfg.tab = 'overview'; cfg.alert_miles = true
+end
+-- the notorious monsters you call with an item
+do
+    local hu, ar, gu, bagm = require('core.hunts'), require('ui.arrow'), require('core.guide'), require('core.bag')
+    local n = 0; for _, g in ipairs(hu.groups) do for _, m in ipairs(g.list) do n = n + 1; ok(m.zone_id > 0 and zones[m.zone_id] and #m.gear > 2 and #m.items > 0 and #m.spots > 0 and #m.spots[1] == 3, 'data: ' .. m.name) end end
+    ok(n >= 70, 'monsters: ' .. n); ok(not hu.by_name['Altedour I Tavnazia'], 'none that needs a quest')
+    local z0, x0, y0, zz, eras, pins, b0 = G.zone, G.x, G.y, G.z, cfg.all_eras, cfg.pins, G.bag; cfg.all_eras, cfg.guide_on, cfg.pins = false, true, {}
+    cfg.tab, win.search[1], win.open[1] = 'overview', '', true; frame(); texts = {}; frame('##way_tab_hunts'); frame(); ok(has('LAND KINGS') and has('Fafnir') and has('Monsters you call with an item') and not has('Vulkodlac'), 'the list, without what no era has')
+    cfg.all_eras = true; texts = {}; frame(); ok(has('Vulkodlac'), 'all eras'); cfg.all_eras = false
+    local function shown(q) local l = {}; for _, g in ipairs(hu.rows(q, false, function(i) return zones[i] end)) do for _, m in ipairs(g.list) do l[#l + 1] = m.name end end return table.concat(l, ',') end
+    ok(shown('ridill') == 'Fafnir', 'by gear: ' .. shown('ridill')); ok(shown('defending RING') == 'King Behemoth', 'two words'); ok(shown('aydeewa'):find('Pandemonium Warden'), 'by zone'); ok(shown('honey wine') == 'Fafnir', 'by item'); ok(shown('zzz') == '', 'nothing')
+    win.search[1] = 'zzz'; texts = {}; frame(); ok(has('No monster, gear or zone'), 'says so'); win.search[1] = ''
+    frame('##way_hunt_Kirin'); texts = {}; frame(); ok(cfg.hunt_sel == 'Kirin' and has('TRADE IT') and has('Seal of Genbu  0/1') and has('Seal of Suzaku  0/1') and has("Kirin's Osode"), 'its sheet')
+    local k = hu.by_name.Kirin; G.bag = {}; for i, it in ipairs(k.items) do G.bag[i] = { it[2], 1 } end; bagm.update(true); texts = {}; frame(); ok(hu.ready(k) and has('Seal of Genbu  1/1') and has('You have it'), 'what you carry'); G.bag[2] = nil; bagm.update(true); ok(not hu.ready(k), 'one short')
+    -- the arrow: there, in the zone itself, and back to the quests
+    G.zone, G.x, G.y, G.z = k.zone_id, k.spots[1][1] + 30, k.spots[1][2], k.spots[1][3]; frame('##way_hunt_go'); texts = {}; frame(); ok(cfg.hunt == 'Kirin' and gu.target and gu.target.x == k.spots[1][1] and gu.dist and math.abs(gu.dist - 30) < 0.5 and has('HUNT  -  KIRIN'), 'the arrow: ' .. tostring(gu.dist))
+    G.x = k.spots[1][1] + 1; texts = {}; frame(); ok(has('Trade the item here'), 'there'); G.zone = 230; texts = {}; frame(nil, 1); for _ = 1, 20 do frame(nil, 0.2) end; ok(gu.target, 'from another zone')
+    frame('##way_hunt_go'); ok(cfg.hunt == '' and hu.current(cfg) == nil, 'stopped')
+    frame('##way_hunt_Jailer of Fortitude'); frame('##way_hunt_go'); G.zone = 35; frame(); local a = gu.target.x; texts = {}; frame(); ok(has('SPOT 1 OF 5') and has('Next spot (1 of 5)') and has('in one of 5 places'), 'it moves'); frame('##way_hunt_next'); frame(); ok(cfg.hunt_spot == 2 and gu.target.x ~= a, 'the next spot')
+    for _ = 1, 4 do frame('##way_hunt_next') end; ok(cfg.hunt_spot == 1, 'and round again'); win.guide(require('core.db').entries[1].key); ok(cfg.hunt == '', 'a quest takes over'); win.hunt('Kirin'); win.guide(nil); ok(cfg.hunt == '' and not cfg.guide_on, 'off')
+    cmd('/way hunt black belt'); ok(cfg.tab == 'hunts' and win.search[1] == 'black belt', '/way hunt'); cfg.hunt = 'Nobody'; cfg.guide_on = true; frame(); ok(hu.current(cfg) == nil, 'a name that is gone')
+    cfg.hunt, cfg.hunt_sel, cfg.tab, win.search[1] = '', '', 'overview', ''; G.zone, G.x, G.y, G.z, G.bag, cfg.all_eras, cfg.pins = z0, x0, y0, zz, b0, eras, pins; bagm.update(true); frame()
 end
 -- answers come as chat packets: read and stopped there, so another add-on's chat window never has them
 local function chat17(who, text) local e = { id = 0x17, data = '\23\60\0\0\29\0\0\0' .. who .. ('\0'):rep(15 - #who) .. text .. '\0\0' }; handlers.packet_in(e); return e.blocked end
@@ -599,7 +621,7 @@ do
         cfg.pins, cfg.guide_key = { a.key, 'q:sandoria:3' }, a.key; win.finished(a); ok(cfg.pins[1] == b.key and #cfg.pins == 2 and cfg.guide_key == b.key, 'the next mission takes its place'); db.status = real
         db.status = function(x, l) if x == b then return 'locked' end return real(x, l) end; cfg.pins = { a.key }; win.finished(a); ok(#cfg.pins == 0, 'not one you cannot take yet'); db.status = real
     end
-    s0 = #said; cmd('/way help'); ok(#said == s0 + 5 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 6]:find('There is no /way hlep', 1, true), 'a word it does not know')
+    s0 = #said; cmd('/way help'); ok(#said == s0 + 6 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 7]:find('There is no /way hlep', 1, true), 'a word it does not know')
     cfg.pins, cfg.guide_key, cfg.guide_on, cfg.kills, cfg.tab, cfg.selected = {}, '', false, {}, 'overview', ''; frame(); ok(has('Go there') and has('Ctrl+J or /way'), 'the short how-to')
 end
 -- dragging, notes, the quick trip
@@ -667,6 +689,8 @@ if drawf then
         local function hear(t) handlers.text_in({ message = '[WF:C]' .. t }) end
         hear('bm:1200,rm:9,bronze:180,shell:0,byne:640,gil:1840220,cp:205402,is:9202,bseal:41,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
         hear('bm:1260,rm:14,bronze:212,shell:0,byne:640,bag_byne:100,gil:1843300,cp:205902,is:9202,valor:393,bseal:43,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
+    elseif SCENE == 'hunts' then local b = require('core.bag'); cfg.tab, cfg.wallet_on, cfg.hunt_sel, win.search[1] = 'hunts', true, os.getenv('PICK') or 'Kirin', os.getenv('LOOKFOR') or ''
+        G.bag = { { 1404, 1 }, { 1405, 1 } }; b.update(true); if os.getenv('GO') then win.hunt(cfg.hunt_sel); G.zone = require('core.hunts').by_name[cfg.hunt_sel].zone_id; SCROLL['##way_hunt_list'] = 560 end; frame(); frame()
     elseif SCENE == 'stats' then SCROLL['##way_stats_1'] = tonumber(os.getenv('SCROLLED') or 0); cfg.tab, cfg.wallet_on, win.search[1] = 'stats', true, ''; frame(); STATS()
         cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
         cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()

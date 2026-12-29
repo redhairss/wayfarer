@@ -1,8 +1,10 @@
 {
-"version": "1.8.0",
+"version": "1.9.0",
 "notes": [
-"New: hide during cutscenes. Turn it on in SETTINGS or with `/way cutscene`, and the window, tracker, arrow and cards stay away until the scene ends. The game doesn't tell add-ons a cutscene from an NPC talking to you, so it hides then too",
-"New: with it on, cards that come up during a cutscene wait and show afterwards. Steps still tick by themselves"
+"New: HUNTS tab: 75 notorious monsters you call with an item, such as Fafnir, Kirin, Tinnin and Pandemonium Warden. See what each one drops, what it takes and what you already carry",
+"New: press Guide me on a hunt, and the arrow and the line on the ground lead you to the place where you trade the item",
+"New: type a piece of gear in the search box there, or `/way hunt ridill`, to find which monster drops it",
+"New: Dungeon Coins on the CURRENCY tab, on servers that send them"
 ],
 "files": {
 "LICENSE": [
@@ -10,8 +12,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-6889,
-"166752e9c909f8df5bd4b13062cbc1a33650fdaeaf64e63fed041f4701d1e201"
+7139,
+"a3d137975c4d772099fd53cc15fccc2d37f137cdfb06d3cf162194f1900a06af"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -185,6 +187,10 @@
 65375,
 "4b66f40d06f17a9e14ab704bbe811f21c312923d65b4ee0da8ee9926fa3030de"
 ],
+"cdata/hunts.lua": [
+12643,
+"f7745565de85ba6d1da51fb11af75b6d2d1da92f174aa14ed3ae935285fd6a77"
+],
 "cdata/npcs.lua": [
 28145,
 "5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
@@ -210,8 +216,8 @@
 "cf4e29ec9c2556c9528958224956bd9bd476ac714bc8d7d2a1cbe61b14da75db"
 ],
 "core/bag.lua": [
-7022,
-"a656853d4f85448441c677579c9a817ca51d7240da3ea6a26bbf37ea145c03a4"
+7162,
+"84c5371d4b0edde19e9fbd4a95273ff376f8de84e4c4c8dd03658654e78d291f"
 ],
 "core/camp.lua": [
 1658,
@@ -233,6 +239,10 @@
 13448,
 "f9a0157404617d7008122e3b3919c469105806270704596a1927221dd31c12b1"
 ],
+"core/hunts.lua": [
+3002,
+"c4ee6884a7222bc0bef7266a9e3bbd1184a3f0a68942e66d704a23d6373f2b58"
+],
 "core/miles.lua": [
 4242,
 "7ad29ef1e3808c9b7b37aa7b039be0f1e196effe682fcd24c6c704585969134b"
@@ -250,8 +260,8 @@
 "cd96b889295dcffb35c51b847a0f450b1b872e38675bd33efabcddb144d0b172"
 ],
 "core/quick.lua": [
-9053,
-"0a379ed2cd87a8055caa02314200481f9e7188863ad0a0f5b695af16a1971b9a"
+9067,
+"58a2a608e1c994a784922c4cbb2c771fe3a5e3e68b384ba133c62eb6bf1e1a21"
 ],
 "core/route.lua": [
 8913,
@@ -286,8 +296,8 @@
 "8b1fabbfe3edc82a6c6dfd6ccfc6e14fabee98479e78c5f7d683fffe575fbb94"
 ],
 "core/wallet.lua": [
-6099,
-"cee28b92c93f9d4344b2b8943453d084a8ee7dbe4f996fab7224b61a5f890f81"
+6161,
+"50a29636ddb8e1a9547d16721df979259e0111f9963c19337de7f4d8bd105412"
 ],
 "tools/build_npcs.py": [
 1766,
@@ -314,28 +324,28 @@
 "07ee3cbbd3d3599fcf0225cfc8412205d0fb5b2deb75418ebe8438d901b352bc"
 ],
 "ui/arrow.lua": [
-10545,
-"e93664f8fa1a62f0ebc2aaeac5a5c6525b5fb24aa4b6736e20e131bb75f58450"
+11356,
+"eb2bd00ee58889e5b9ba2af8d9d6c041b0be96079a56f6601dcd28d4b6c71c5c"
 ],
 "ui/menu.lua": [
 3672,
 "aee7a31e0d13f605d92e6aca229fabd7c785a8a3775f5d897c38904b1fd1304c"
 ],
 "ui/pages.lua": [
-31733,
-"ccfd20d63ce2b1354a238b0f27f0cae25ce36c1772f87f566d2338d450ada885"
+35568,
+"30d287a0c8e0de00d82b4457adfb05a0a022f1254f9cc98872e8df93e9db880b"
 ],
 "ui/tracker.lua": [
 12823,
 "6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
 ],
 "ui/window.lua": [
-41033,
-"83f006916339510940bd3e9d0a1d4747921259c6dccd7ac8ff24dbc6b78b066c"
+41502,
+"0a0d03ffe570f45e7f22f5f1692a9fe9fbf3b690bd0d1751a50121b2ff2d2260"
 ],
 "wayfarer.lua": [
-22556,
-"9facebb66e643e78d739dc4f47f443eee68b2c6bbc4f8a7d715f0fc2989a251a"
+23105,
+"12699572a91fd0a5bb34c3f72f5a00fcec57499d40901d42a6ca967fcb9700d4"
 ]
 }
 }
