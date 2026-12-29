@@ -681,5 +681,19 @@ if drawf then
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else local k = os.getenv('PAGE_OF') or 'q:sandoria:2'; win.select(k); cfg.area_quests = k:match(':(%a+):') end
     draw_on = true; frame(); drawf:close()
 end
+if not drawfile then                              -- hidden during cutscenes, when asked for
+    local cfg = win.cfg
+    local AL = require('ui.alerts'); G.ents[1] = G.ents[1] or { id = 4242, name = 'Tester', x = G.x, y = G.y }
+    local entity = AshitaCore:GetMemoryManager():GetEntity(); local ST = 0
+    entity.GetStatusServer = function() return ST end; entity.GetStatus = function() return ST end
+    cfg.alerts_on, cfg.tracker_on, cfg.hide_scenes, win.open[1] = true, true, false, true
+    frame(nil, 1); texts = {}; frame(nil, 0.1); ok(#texts > 5, 'drawn as always')
+    ST = 4; frame(nil, 0.1); texts = {}; frame(nil, 0.1); ok(#texts > 5, 'the switch is off: drawn in a cutscene too')
+    cmd('/way cutscene'); ok(cfg.hide_scenes, 'hiding switched on'); AL.finished(win, require('core.db').entries[1]); local n = AL.count(); ok(n > 0, 'a card comes up')
+    frame(nil, 0.1); texts = {}; for _ = 1, 30 do frame(nil, 1) end; ok(#texts == 0, 'nothing drawn, not even a word: ' .. #texts)
+    ok(AL.count() >= 1, 'the card waited')
+    ST = 0; texts = {}; frame(nil, 0.1); ok(#texts == 0, 'a moment longer: another scene may follow'); frame(nil, 0.6); frame(nil, 0.3); ok(#texts > 5, 'back')
+    ok(has('COMPLETE'), 'and the card shows now'); cfg.tab = 'settings'; frame(); frame('Hide during cutscenes##way_set_hide_scenes'); ok(cfg.hide_scenes == false, 'its switch in SETTINGS')
+end
 realprint('frames over 8 ms: ' .. #SLOW .. '  ' .. table.concat(SLOW, '; '):sub(1, 1500)); handlers.unload(); ok(cmds[#cmds]:find('^/unbind'), 'the key is let go'); ok(saved > 0, 'settings saved')
 realprint(string.format('%s/%s: %d checks, %d failed', jmode, look, count, fails)); os.exit(fails == 0 and 0 or 1)

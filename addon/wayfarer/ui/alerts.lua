@@ -100,6 +100,16 @@ function A.count()
     return #cards, cards[1] and cards[1].title or nil, cards[1] and #cards[1].items or 0
 end
 
+-- the cards stay as new as they were while nothing is drawn (a cutscene)
+local waiting = nil
+function A.wait(on)
+    local now = os.clock()
+    if on and waiting then
+        for _, c in ipairs(cards) do c.born = math.min(now, c.born + now - waiting) end
+    end
+    waiting = on and now or nil
+end
+
 function A.draw(win)
     if #cards == 0 then
         return

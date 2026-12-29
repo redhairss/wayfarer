@@ -1,11 +1,8 @@
 {
-"version": "1.7.0",
+"version": "1.8.0",
 "notes": [
-"New: walkthroughs for 86 quests that had none, most of them in Jeuno",
-"New: fuller walkthroughs for 77 quests and 4 missions where steps were missing or wrong, such as the weapon skill trials, Borghertz's gloves and many job armor quests",
-"New: the arrow leads to many ??? spots and doors by their exact place",
-"Fixed: two Aht Urhgan missions led to the wrong city",
-"Changed: ticks you set on the replaced walkthroughs start over once, because the steps have new numbers. Finished quests, pins and notes stay"
+"New: hide during cutscenes. Turn it on in SETTINGS or with `/way cutscene`, and the window, tracker, arrow and cards stay away until the scene ends. The game doesn't tell add-ons a cutscene from an NPC talking to you, so it hides then too",
+"New: with it on, cards that come up during a cutscene wait and show afterwards. Steps still tick by themselves"
 ],
 "files": {
 "LICENSE": [
@@ -13,8 +10,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-6803,
-"8a405aae751d6c4709eb478ce2de9ee2d8ab68c53cd163c7a378ba526161c562"
+6889,
+"166752e9c909f8df5bd4b13062cbc1a33650fdaeaf64e63fed041f4701d1e201"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -313,8 +310,8 @@
 "3d8335d370ebe9e7c2d4ead902f56d872379b515432354590aa5c0e5cf9cd2c0"
 ],
 "ui/alerts.lua": [
-6850,
-"7850b6f49f6c9db124de46b750ff82757c3f53268f580449fc50a9a03cb11738"
+7151,
+"07ee3cbbd3d3599fcf0225cfc8412205d0fb5b2deb75418ebe8438d901b352bc"
 ],
 "ui/arrow.lua": [
 10545,
@@ -333,12 +330,12 @@
 "6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
 ],
 "ui/window.lua": [
-40906,
-"0b0dc62e6b1f5a3dee3cec5f0560cff964a32892021f5c0d1147ebef930b876c"
+41033,
+"83f006916339510940bd3e9d0a1d4747921259c6dccd7ac8ff24dbc6b78b066c"
 ],
 "wayfarer.lua": [
-21409,
-"240a6565442978a50c24d5f3a6973fcb47d9de5b7371df089c1efb95b8181118"
+22556,
+"9facebb66e643e78d739dc4f47f443eee68b2c6bbc4f8a7d715f0fc2989a251a"
 ]
 }
 }

@@ -821,6 +821,7 @@ local OPTIONS = {
     { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
     { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
     { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts and the STATS tab.' },
+    { 'hide_scenes', 'Hide during cutscenes', 'Everything of Wayfarer. It also hides while you talk to an NPC.', off = true },
     { 'wallet_on', 'CURRENCY and STATS tabs', 'Only for servers that have the !wallet and !lifestats commands. Most do not.', off = true },
     { 'Guide' },
     { 'guide_on', 'Quest arrow', 'Points to the next place of the quest you picked with "Guide me", or your top pinned one.' },

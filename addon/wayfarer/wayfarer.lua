@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.7.0'
+addon.version = '1.8.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -18,6 +18,7 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way guide mark     the light and name tag over the NPC on or off
   /way guide line     the line on the ground to walk along on or off
   /way autotick       ticking steps by themselves (talking to the step's NPC, reaching a zone, having the items, kills)
+  /way cutscene       hide everything during cutscenes and while you talk to an NPC
   /way look           Mistglass's look or Wayfarer's own (it starts again to change)
   /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
   /way update         look for a new version, and install it when there is one
@@ -73,6 +74,7 @@ local defaults = T{
     tracker_w = 320,
     unpin_done = true,       -- what is finished leaves the tracker
     reopen = false,          -- started again from the SETTINGS tab: open the window there
+    hide_scenes = false,     -- nothing on screen during a cutscene (the game says the same while you talk to an NPC)
     look = 'mistglass',      -- or 'classic' (/way look)
     alerts_on = true,
     alert_miles = true,      -- a card for each milestone (core/miles.lua)
@@ -231,8 +233,11 @@ local function read_game()
         if idx and idx > 0 then
             ctx.x, ctx.y, ctx.z = ent:GetLocalPositionX(idx), ent:GetLocalPositionY(idx), ent:GetLocalPositionZ(idx)
             ctx.yaw = ent:GetLocalPositionYaw(idx)
+            local ok, a, b = pcall(function() return ent:GetStatusServer(idx), ent:GetStatus(idx) end)
+            ctx.scene = ok and (a == 4 or b == 4)
         else
             ctx.x, ctx.y, ctx.z, ctx.yaw = nil, nil, nil, nil
+            ctx.scene = false
         end
     end)
 end
@@ -467,6 +472,10 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         cfg.autotick = not cfg.autotick
         say('Ticking steps by themselves ' .. (cfg.autotick and 'on.' or 'off.'))
         save_soon()
+    elseif sub == 'cutscene' or sub == 'cutscenes' then
+        cfg.hide_scenes = not cfg.hide_scenes
+        say('Hiding during cutscenes and NPC talk ' .. (cfg.hide_scenes and 'on.' or 'off.'))
+        save_soon()
     elseif sub == 'key' then
         local key = args[3]
         if key == nil then
@@ -492,25 +501,35 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         for _, line in ipairs({
             '/way opens the window. /way find WORDS searches, /way reward WORDS looks in the rewards.',
             '/way run plans your pinned quests as one trip. /way quick 15 finds a trip of 15 minutes, again ends it.',
-            'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick',
+            'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick, cutscene',
             '/way key ^j sets the key (^ is Ctrl, ! is Alt), /way key off takes it away.',
             '/way look, /way places (windows back), /way update, /way reload' }) do say(line) end
     end
 end)
 
+-- in a cutscene, and a moment after it (one often follows another)
+local scene_at = nil
+local function in_scene()
+    if not cfg.hide_scenes then scene_at = nil; return false end
+    local now = os.clock()
+    if window.ctx.scene then scene_at = now end
+    return scene_at ~= nil and now - scene_at < 0.5
+end
+
+-- the third word: it draws, so it waits for the end of a cutscene when that is asked for
 local PARTS = {
     { 'item reading', function() bag.update() end },
     { 'quick trip', function() quick.update(window) end },
     { 'run planner', function() plan.update(window, zone_name) end },
-    { 'window', function() window.draw() end },
-    { 'tracker', function() tracker.draw(window) end },
+    { 'window', function() window.draw() end, true },
+    { 'tracker', function() tracker.draw(window) end, true },
     { 'step ticking', function() autotick.update(window, zone_name, say) end },
-    { 'menu', function() menu.draw(window) end },
-    { 'arrow', function() arrow.draw(window, zone_name) end },
-    { 'alerts', function() alerts.update(window); alerts.draw(window) end },
+    { 'menu', function() menu.draw(window) end, true },
+    { 'arrow', function() arrow.draw(window, zone_name) end, true },
+    { 'alerts', function() alerts.update(window); alerts.draw(window) end, true },
     { 'updater', function()
         update.background(cfg, state.loaded, say, settings.save)
-        update.draw(cfg, say, settings.save)
+        if not in_scene() then update.draw(cfg, say, settings.save) end
     end },
     { 'milestones', function()
         if state.loaded and cfg.alert_miles ~= false then stats.background(cfg, tell_server) end
@@ -531,8 +550,10 @@ ashita.events.register('d3d_present', 'wayfarer_present', function()
         return
     end
     if S.follow then S.follow() end                              -- (the skin picked in Mistglass)
+    local scene = in_scene()
+    alerts.wait(scene)
     for _, p in ipairs(PARTS) do
-        if not broken[p[1]] then
+        if not broken[p[1]] and not (scene and p[3]) then
             local ok, err = pcall(p[2])
             if not ok then
                 broken[p[1]] = true

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+- New: hide during cutscenes. Turn it on in SETTINGS or with `/way cutscene`, and the window, tracker, arrow and cards stay away until the scene ends. The game doesn't tell add-ons a cutscene from an NPC talking to you, so it hides then too
+- New: with it on, cards that come up during a cutscene wait and show afterwards. Steps still tick by themselves
+
 ## 1.7.0
 - New: walkthroughs for 86 quests that had none, most of them in Jeuno
 - New: fuller walkthroughs for 77 quests and 4 missions where steps were missing or wrong, such as the weapon skill trials, Borghertz's gloves and many job armor quests
