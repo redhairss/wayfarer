@@ -1,7 +1,11 @@
 {
-"version": "1.9.1",
+"version": "1.11.0",
 "notes": [
-"**Fixed: the window didn't open on Ashita 4.3.** The chat said \"The window stopped\" with \"no matching function call\". Every page is fixed. With VanaCore it always worked."
+"New: every monster on the HUNTS tab has its full drop list, gear first, with the chance of each item and how many you can get",
+"New: the search box there finds any drop, not only gear, such as `/way hunt damascus ingot`",
+"New: point at an item there to see what it is: level, jobs and stats, in the game's own words",
+"New: gear you already own is marked in the list",
+"Changed: Guide me sits above the drops, so it's always in sight"
 ],
 "files": {
 "LICENSE": [
@@ -9,8 +13,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-7139,
-"247d1b60640c43420bb5dfb24446f3357124c71069e3c1510d6ab8e227e937f9"
+7196,
+"79326641dd7d433ef4e214222dcb8ac796f896529a98222617bb1fd5ee12d96e"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -185,8 +189,8 @@
 "4b66f40d06f17a9e14ab704bbe811f21c312923d65b4ee0da8ee9926fa3030de"
 ],
 "cdata/hunts.lua": [
-12643,
-"f7745565de85ba6d1da51fb11af75b6d2d1da92f174aa14ed3ae935285fd6a77"
+29764,
+"0c405de30867940f78f37767badd6bfa91f02662d50beaf4c28aa6fc9e78e0e4"
 ],
 "cdata/npcs.lua": [
 28145,
@@ -228,6 +232,10 @@
 5494,
 "7651bb560f0056f98647560d88df005c5c61272fab70d137e5ba23184df6092a"
 ],
+"core/gear.lua": [
+2397,
+"dd69f26fa35e1ca6376862085224a83b00627bdcb019483e16303d838efacc72"
+],
 "core/graph.lua": [
 10865,
 "ebb3c6fcbdedbcb3134e347e784070f0aa6a44c08fd50d3ed6e3d16340552cee"
@@ -237,8 +245,8 @@
 "f9a0157404617d7008122e3b3919c469105806270704596a1927221dd31c12b1"
 ],
 "core/hunts.lua": [
-3002,
-"c4ee6884a7222bc0bef7266a9e3bbd1184a3f0a68942e66d704a23d6373f2b58"
+3962,
+"b30016bfb2341149f03cd5488327bba31fd0778bbb05e87dccde37037d7a1769"
 ],
 "core/miles.lua": [
 4242,
@@ -329,8 +337,8 @@
 "aee7a31e0d13f605d92e6aca229fabd7c785a8a3775f5d897c38904b1fd1304c"
 ],
 "ui/pages.lua": [
-35392,
-"c6ac00a4968a26712a137568b9ecf0480d392977accaf5d1f7738fcf8adacda3"
+37498,
+"1e0b1d08a7a0f581f2822687adc48a1cbac27f5a27b126d2a96ae9005d26479c"
 ],
 "ui/tracker.lua": [
 12823,
@@ -341,8 +349,8 @@
 "637b9ba630498ecdcdd52fb138f37f2a7c21d6b802982987ca3fb480df27d192"
 ],
 "wayfarer.lua": [
-23105,
-"156611d359fa3147554c1d0ee2e8ce2d874191396bb6f01f4eeea645df668f4b"
+23106,
+"0e2cac68d829d914676556ea151d9aa422b5f97aec5e6ea808de524a7ff6bd15"
 ]
 }
 }

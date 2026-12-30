@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0
+- New: every monster on the HUNTS tab has its full drop list, gear first, with the chance of each item and how many you can get
+- New: the search box there finds any drop, not only gear, such as `/way hunt damascus ingot`
+- New: point at an item there to see what it is: level, jobs and stats, in the game's own words
+- New: gear you already own is marked in the list
+- Changed: Guide me sits above the drops, so it's always in sight
+- The chances are the server's normal ones. Treasure Hunter and your server's drop rate raise them
+
 ## 1.9.1
 
 - **Fixed: the window didn't open on Ashita 4.3.** The chat said "The window stopped" with "no matching function call". Every page is fixed. With VanaCore it always worked.

@@ -23,7 +23,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.9.1.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.11.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -36,7 +36,7 @@ To load it every time, close the launcher, open `config.json` in the XI Forever 
 - Right-click a quest, in the lists or the tracker, to pin it, be guided to it or move it to the top. The tracker holds up to 8.
 - Drag a name in the tracker up or down to change the order.
 - Little time? **Plan a quick trip** on the RUN tab finds a few short quests near you that fit in 15, 30 or 60 minutes. Your own pins are put aside and come back afterwards. The time is a guess.
-- After a piece of gear from a notorious monster? The HUNTS tab lists the ones you call with an item, and **Guide me** leads you to the spot.
+- After a piece of gear from a notorious monster? The HUNTS tab lists the ones you call with an item with everything they drop and the chance of it, and **Guide me** leads you to the spot.
 - **Note** on a quest opens your own notes for it. They show in the tracker too.
 - The small arrow on the tracker folds the steps away. Its width, and the key that opens the window, are at the top of the SETTINGS tab.
 - What you finish leaves the tracker by itself, and a finished mission makes room for the next one.
@@ -55,7 +55,7 @@ Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 | `/way find <words>` | search |
 | `/way reward <words>` | search the rewards only |
 | `/way quick <minutes>` | a trip of short quests near you (15 without a number); again to end it |
-| `/way hunt <words>` | find a notorious monster you call with an item, by its name, its gear or its zone |
+| `/way hunt <words>` | find a notorious monster you call with an item, by its name, anything it drops or its zone |
 | `/way run` | plan your pinned quests as one trip and follow it; again to stop |
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |

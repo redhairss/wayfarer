@@ -16,6 +16,7 @@ local wallet = require('core.wallet')
 local stats = require('core.stats')
 local miles = require('core.miles')
 local hunts = require('core.hunts')
+local gear = require('core.gear')
 
 local P = {}
 
@@ -448,6 +449,22 @@ end
 -----------------------------------
 -- HUNTS
 -----------------------------------
+-- the card at the mouse: what an item is
+local function item_card(id, name)
+    local i = gear.info(id)
+    if i == nil then return end
+    local bg = S.C.bg
+    imgui.PushStyleColor(ImGuiCol_PopupBg, { bg[1], bg[2], bg[3], 0.97 })
+    imgui.BeginTooltip()
+    imgui.PushTextWrapPos(330)
+    text(S.C.text, name)
+    if i.who ~= '' or i.marks ~= '' then small(S.C.accent, i.who .. (i.who ~= '' and i.marks ~= '' and '   ' or '') .. i.marks) end
+    if i.about ~= '' then text(S.C.dim, i.about) end
+    imgui.PopTextWrapPos()
+    imgui.EndTooltip()
+    imgui.PopStyleColor(1)
+end
+
 function P.hunts(win, w, h)
     local cfg = win.cfg
     local zone_of = win.zone_name or function() return nil end
@@ -495,12 +512,10 @@ function P.hunts(win, w, h)
         for _, i in ipairs(m.items) do
             local n, kept = bag.have_id(i[2])
             text(n >= i[3] and S.C.done or S.C.text, string.format('%s  %d/%d', i[1], math.min(n, i[3]), i[3]))
+            if imgui.IsItemHovered() then item_card(i[2], i[1]) end
             if n < i[3] and kept > 0 then small(S.C.gold, kept .. ' in storage') end
         end
         small(S.C.faint, 'Servers with the Dungeons mod: the Dungeon Guide sells it for coins.')
-        imgui.Dummy({ 1, 6 })
-        title('Can drop')
-        for piece in m.gear:gmatch('[^,]+') do text(S.C.text, (piece:gsub('^ ', ''):gsub('^%l', string.upper))) end
         imgui.Dummy({ 1, 6 })
         title('Where')
         wrapped(S.C.text, #m.spots > 1 and string.format('A ??? in %s, in one of %d places. It moves after each fight.', zone_of(m.zone_id) or '?', #m.spots)
@@ -514,7 +529,29 @@ function P.hunts(win, w, h)
             if S.button('##way_hunt_next', string.format('Next spot (%d of %d)', hunts.spot(cfg, m), #m.spots), bx + bw + 10, by, S.C.accent) then win.hunt_next() end
         end
         imgui.SetCursorScreenPos({ bx, by + 34 })
-        imgui.Dummy({ 1, 1 })
+        imgui.Dummy({ 1, 4 })
+        local sdl = imgui.GetWindowDrawList()
+        for pass = 1, 2 do     -- gear first, then the rest
+            local head = false
+            for _, d in ipairs(m.drops) do
+                if (d[5] == true) == (pass == 1) then
+                    if not head then title(pass == 1 and 'Drops: gear' or 'Drops: other'); head = true end
+                    local dx, dy = imgui.GetCursorScreenPos()
+                    local dw = math.max(80, (imgui.GetContentRegionAvail()))
+                    local n, kept = bag.have_id(d[2])
+                    local have, chance = d[5] and n + kept > 0, hunts.chance(d)
+                    local fp = S.font('small')
+                    local tw = imgui.CalcTextSize(chance)
+                    S.unfont(fp)
+                    put(sdl, dx, dy, have and S.C.done or pass == 1 and S.C.text or S.C.dim, fit(hunts.drop_name(d) .. (d[4] > 1 and ' (up to ' .. d[4] .. ')' or '') .. (have and '  - you have it' or ''), dw - tw - 24))
+                    put(sdl, dx + dw - tw - 8, dy + 2, d[3] >= 99.95 and S.C.done or d[3] < 10 and S.C.gold or S.C.dim, chance, 'small')
+                    imgui.InvisibleButton('##way_drop_' .. d[2], { dw, 20 })
+                    if imgui.IsItemHovered() then sdl:AddRectFilled({ dx - 4, dy - 1 }, { dx + dw, dy + 20 }, S.col(S.C.row_hot), 4); item_card(d[2], hunts.drop_name(d)) end
+                end
+            end
+            if head then imgui.Dummy({ 1, 6 }) end
+        end
+        wrapped(S.C.faint, "The chance to get at least one, at the normal rate. Treasure Hunter and your server's drop rate raise it.")
     end
     imgui.EndChild()
 end

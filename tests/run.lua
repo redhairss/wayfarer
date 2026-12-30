@@ -141,6 +141,9 @@ function I.InputTextMultiline(id, b, _, s) ids[id] = true; dl:AddRectFilled({ cx
 function I.TextWrapped(s) assert(not s:find('%%'), 'a % in formatted text'); I.TextUnformatted(s) end
 function I.GetIO() return { DisplaySize = D } end
 function I.SetTooltip() end
+TIPS = 0
+function I.BeginTooltip() TIPS = TIPS + 1; I.back = { cx, cy, sx, ww, wx, LASTY }; local x, y = I.GetMousePos(); wx, ww = x + 14, 350; dl:AddRectFilled({ x + 6, y + 6 }, { x + 372, y + 130 }, U({ .035, .047, .078, .97 }), 6); cx, cy = x + 16, y + 14; sx = cx end
+function I.EndTooltip() assert(I.back, 'a tooltip ended twice'); cx, cy, sx, ww, wx, LASTY = unpack(I.back); I.back = nil end
 function I.IsItemClicked(b) return b == 1 and RCLICK ~= nil and LASTID == RCLICK end
 function I.IsItemActive() return HOLD ~= nil and LASTID == HOLD end
 function I.IsMouseDown() return HOLD ~= nil end
@@ -431,7 +434,27 @@ do
     ok(shown('ridill') == 'Fafnir', 'by gear: ' .. shown('ridill')); ok(shown('defending RING') == 'King Behemoth', 'two words'); ok(shown('aydeewa'):find('Pandemonium Warden'), 'by zone'); ok(shown('honey wine') == 'Fafnir', 'by item'); ok(shown('zzz') == '', 'nothing')
     win.search[1] = 'zzz'; texts = {}; frame(); ok(has('No monster, gear or zone'), 'says so'); win.search[1] = ''
     frame('##way_hunt_Kirin'); texts = {}; frame(); ok(cfg.hunt_sel == 'Kirin' and has('TRADE IT') and has('Seal of Genbu  0/1') and has('Seal of Suzaku  0/1') and has("Kirin's Osode"), 'its sheet')
+    for _, w in ipairs({ 'DROPS: GEAR', 'DROPS: OTHER', '15%', 'Damascus Ingot (up to 2)', 'The chance to get at least one' }) do ok(has(w), 'its drops: ' .. w) end
+    do local rm = AshitaCore.GetResourceManager; AshitaCore.GetResourceManager = function() return { GetItemById = function(_, id) return id == 1 and { LogNameSingular = { "lock of siren's hair" } } or id == 2 and { LogNameSingular = { 'scroll of Raise III' } } or id == 3 and { LogNameSingular = { '\129\154' } } or nil end } end
+        ok(hu.drop_name({ 'x', 1 }) == "Lock of Siren's Hair" and hu.drop_name({ 'x', 2 }) == 'Scroll of Raise III' and hu.drop_name({ 'Ours', 3 }) == 'Ours' and hu.drop_name({ 'Ours too', 4 }) == 'Ours Too', "the game's own names, else ours"); AshitaCore.GetResourceManager = rm end
+    for _, g in ipairs(hu.groups) do for _, m in ipairs(g.list) do
+        ok(#m.drops > 0, 'drops: ' .. m.name); local seen, last = {}, nil
+        for _, d in ipairs(m.drops) do ok(not seen[d[2]] and d[3] > 0 and d[3] <= 100 and d[4] >= 1 and #hu.drop_name(d) > 2 and not (d[5] and last == false), m.name .. ': ' .. d[1]); seen[d[2]] = true; last = d[5] == true end
+    end end
+    ok(shown('dragon talon') == 'Fafnir,Seiryu' and shown('damascus ingot') == 'Byakko,Kirin', 'by any drop: ' .. shown('dragon talon') .. ' / ' .. shown('damascus ingot')); ok(hu.chance({ 'a', 1, 100, 1 }) == 'Always' and hu.chance({ 'a', 1, 33.14, 1 }) == '33%' and hu.chance({ 'a', 1, 0.1, 1 }) == '0.1%', 'chances')
+    do local d = hu.by_name.Fafnir.drops[1]; cfg.hunt_sel = 'Fafnir'; G.bag = { { d[2], 1 } }; bagm.update(true); texts = {}; frame(); ok(has('you have it') and has('95%'), 'gear you have'); G.bag = b0; bagm.update(true); cfg.hunt_sel = 'Kirin'; frame() end
     local k = hu.by_name.Kirin; G.bag = {}; for i, it in ipairs(k.items) do G.bag[i] = { it[2], 1 } end; bagm.update(true); texts = {}; frame(); ok(hu.ready(k) and has('Seal of Genbu  1/1') and has('You have it'), 'what you carry'); G.bag[2] = nil; bagm.update(true); ok(not hu.ready(k), 'one short')
+    do  -- the card of an item under the mouse
+        local gr, rm, V, hov = require('core.gear'), AshitaCore.GetResourceManager, vana, I.IsItemHovered
+        local it = { [k.drops[1][2]] = { Type = 5, Level = 75, Jobs = 4 + 8, Flags = 0xC000, Description = { 'DEF:40 \239\031+10\r\nMP+50 100%\0junk' } }, [k.drops[#k.drops][2]] = { Type = 1, Level = 0, Jobs = 0, Flags = 0, Description = { '.' } } }
+        AshitaCore.GetResourceManager = function() local r = rm(); local g = r.GetItemById; r.GetItemById = function(x, id) if it[id] then local o = g(x, id) or {}; for a2, b2 in pairs(it[id]) do o[a2] = b2 end return o end return g(x, id) end; return r end
+        if type(vana) == 'table' then vana.game = vana.game or {}; vana.game.item = nil end
+        I.IsItemHovered = function() return LASTID == HOVER end; HOVER = '##way_drop_' .. k.drops[1][2]; TIPS = 0; texts = {}; frame()
+        local all = table.concat(texts, ' '):gsub('%s+', ' '); ok(TIPS == 1 and all:find('Lv 75 MNK WHM Rare Ex', 1, true) and all:find('DEF:40 Fire+10 MP+50 100%', 1, true) and not all:find('junk'), 'an item card, from Ashita: ' .. TIPS .. (all:match('Lv 75.-MP.....') or ''))
+        HOVER = '##way_drop_' .. k.drops[#k.drops][2]; TIPS = 0; frame(); ok(TIPS == 0, 'nothing to say: no card'); I.IsItemHovered, HOVER = hov, nil
+        local was = vana; vana = { game = { item = function(id) return { level = 1, jobs = 0x7FFFFE, flags = 0, description = '{Fire}+3' } end } }; local g2 = gr.info(999999); ok(g2.who == 'Lv 1  All jobs' and g2.about == 'Fire+3' and g2.marks == '', 'from this game with VanaCore'); vana = was
+        AshitaCore.GetResourceManager = rm
+    end
     -- the arrow: there, in the zone itself, and back to the quests
     G.zone, G.x, G.y, G.z = k.zone_id, k.spots[1][1] + 30, k.spots[1][2], k.spots[1][3]; frame('##way_hunt_go'); texts = {}; frame(); ok(cfg.hunt == 'Kirin' and gu.target and gu.target.x == k.spots[1][1] and gu.dist and math.abs(gu.dist - 30) < 0.5 and has('HUNT  -  KIRIN'), 'the arrow: ' .. tostring(gu.dist))
     G.x = k.spots[1][1] + 1; texts = {}; frame(); ok(has('Trade the item here'), 'there'); G.zone = 230; texts = {}; frame(nil, 1); for _ = 1, 20 do frame(nil, 0.2) end; ok(gu.target, 'from another zone')
@@ -691,7 +714,9 @@ if drawf then
         hear('bm:1200,rm:9,bronze:180,shell:0,byne:640,gil:1840220,cp:205402,is:9202,bseal:41,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
         hear('bm:1260,rm:14,bronze:212,shell:0,byne:640,bag_byne:100,gil:1843300,cp:205902,is:9202,valor:393,bseal:43,kseal:12,fire:67,ice:7,wind:41,earth:172,lightning:31,water:97,dark:5'); hear('dy_wait:0,dy_off:1,dyrun_windurst:2480,dyback_windurst:492,dyopen_jeuno:65'); hear('end')
     elseif SCENE == 'hunts' then local b = require('core.bag'); cfg.tab, cfg.wallet_on, cfg.hunt_sel, win.search[1] = 'hunts', true, os.getenv('PICK') or 'Kirin', os.getenv('LOOKFOR') or ''
-        G.bag = { { 1404, 1 }, { 1405, 1 } }; b.update(true); if os.getenv('GO') then win.hunt(cfg.hunt_sel); G.zone = require('core.hunts').by_name[cfg.hunt_sel].zone_id; SCROLL['##way_hunt_list'] = 560 end; frame(); frame()
+        G.bag = { { 1404, 1 }, { 1405, 1 } }; b.update(true)
+        if os.getenv('CARD') then local d = require('core.hunts').by_name[cfg.hunt_sel].drops[1]; HOVER = '##way_drop_' .. d[2]; I.IsItemHovered = function() return LASTID == HOVER end; MOUSE = { 1050, 735 }; vana = vana or {}; vana.game = { item = function() return { level = 75, jobs = 0x7E, flags = 0xC000, description = 'DEF:52 HP+30 STR+10 DEX+10\nEvasion skill +10\nEnhances "Double Attack" effect' } end } end
+        if os.getenv('GO') then win.hunt(cfg.hunt_sel); G.zone = require('core.hunts').by_name[cfg.hunt_sel].zone_id; SCROLL['##way_hunt_list'] = 560 end; frame(); frame()
     elseif SCENE == 'stats' then SCROLL['##way_stats_1'] = tonumber(os.getenv('SCROLLED') or 0); cfg.tab, cfg.wallet_on, win.search[1] = 'stats', true, ''; frame(); STATS()
         cfg.miles_log = { 'First Boss Rush clear|' .. (os.time() - 7000), '2,000 weapon skills used|' .. (os.time() - 900) }
         cfg.best = { ws = { n = 1204, with = 'Swift Blade', on = 'Greater Colibri' }, hit = { n = 176, on = 'Greater Colibri' }, spell = { n = 88, with = 'Holy', on = 'Lesser Colibri' } }; frame()
