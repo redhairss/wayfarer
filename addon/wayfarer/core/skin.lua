@@ -5,7 +5,7 @@ It follows the skin picked in Mistglass (/mist skin): that skin's pictures, and 
 Without that folder (or with /way look classic) Wayfarer keeps its own look.
 ]]
 
-local imgui = require('imgui')
+local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local ffi = require('ffi')
 local d3d = require('d3d8')
 

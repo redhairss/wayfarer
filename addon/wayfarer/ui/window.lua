@@ -5,7 +5,7 @@ the one picked, and the sheet of the one picked (banner, status, details, steps 
 The full-width pages (RUN, HUNTS, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua.
 ]]
 
-local imgui = require('imgui')
+local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local S = require('core.style')
 local db = require('core.db')
 local state = require('core.state')
@@ -15,6 +15,8 @@ local fame = require('core.fame')
 local suggest = require('core.suggest')
 local pages = require('ui.pages')
 local menu = require('ui.menu')
+local pad = require('core.pad')
+local keys = require('ui.keys')
 local quick = require('core.quick')
 local hunts = require('core.hunts')
 local go = require('core.go')
@@ -238,6 +240,7 @@ function W.select(key)
     W.cfg.tab = e.kind == 'mission' and 'missions' or 'quests'
     W.cfg['area_' .. W.cfg.tab] = e.area
     W.open[1] = true
+    pad.jump('^##way_guide$', '^##way_pin$')
     changed()
 end
 
@@ -321,16 +324,21 @@ end
 -----------------------------------
 -- header
 -----------------------------------
+local function tabs()                                           -- (CURRENCY and STATS: only for who turned them on)
+    local shown = {}
+    for _, t in ipairs(TABS) do
+        if not t.server or W.cfg.wallet_on then shown[#shown + 1] = t elseif W.cfg.tab == t.key then W.cfg.tab = 'overview' end
+    end
+    return shown
+end
+
 local function header(dl, x, y, w)
     S.emblem(dl, x + 26 + (S.inset or 0), y + 28, 11)
     local p = S.font('title')
     dl:AddText({ x + 46 + (S.inset or 0), y + 15 }, S.col(S.C.text), "WAYFARER")
     S.unfont(p)
     local tx = x + 14 + (S.inset or 0)
-    local shown = {}
-    for _, t in ipairs(TABS) do                                -- (CURRENCY and STATS: only for who turned them on)
-        if not t.server or W.cfg.wallet_on then shown[#shown + 1] = t elseif W.cfg.tab == t.key then W.cfg.tab = 'overview' end
-    end
+    local shown = tabs()
     local tw = math.min(120, math.floor((w - 28 - 2 * (S.inset or 0)) / #shown) - 4)
     for _, t in ipairs(shown) do
         if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, tw, 26) then
@@ -539,6 +547,7 @@ local function entry_row(dl, item)
     local h = 46
     if imgui.InvisibleButton('##way_e_' .. e.key, { w, h }) then
         W.cfg.selected = e.key
+        pad.jump('^##way_guide$', '^##way_pin$')
         changed()
     end
     local hot = imgui.IsItemHovered()
@@ -590,6 +599,7 @@ local function suggestions(dl)
         local w, h = imgui.GetContentRegionAvail(), 44
         if imgui.InvisibleButton('##way_next_' .. it.e.key, { w, h }) then
             W.cfg.selected = it.e.key
+            pad.jump('^##way_guide$', '^##way_pin$')
             changed()
         end
         local hot, sel = imgui.IsItemHovered(), W.cfg.selected == it.e.key
@@ -601,7 +611,7 @@ local function suggestions(dl)
         local why = #it.why > 0 and table.concat(it.why, ', ') or sub_line(it.e)
         dl:AddText({ x + 28, y + 24 }, S.col(S.C.accent2), S.fit(why:sub(1, 1):upper() .. why:sub(2), w - 40))
         S.unfont(ps)
-        if hot then imgui.SetTooltip(it.e.name .. '\n' .. sub_line(it.e) .. '\nRight-click: pin it, or be guided there.') end
+        if hot then imgui.SetTooltip(it.e.name .. '\n' .. sub_line(it.e) .. (pad.on and '' or '\nRight-click: pin it, or be guided there.')) end
     end
     if db.journal_found and not quick.on(W.cfg) then
         local x, y = imgui.GetCursorScreenPos()
@@ -706,6 +716,7 @@ local function detail(dl)
             { 'Go there', 'Pick a quest and press Guide me. An arrow shows the way.' },
             { 'Keep it in view', 'Right-click a quest and pick Pin to tracker. Its next step stays on your screen.' },
             { 'Do several at once', 'Pin a few, then open the RUN tab: it plans one trip and lists what to bring.' },
+            { 'With a controller', 'Hold ' .. pad.open_name():gsub(' %+ ', ' and press ') .. ': the D-pad and the buttons are for this window then. The stick still walks.' },
             { 'Open and close', (W.cfg.key or '') ~= '' and (W.key_name(W.cfg.key) .. ' or /way. Change it in SETTINGS.') or 'Type /way. Pick a key in SETTINGS.' },
         }) do
             imgui.PushStyleColor(ImGuiCol_Text, S.C.accent)
@@ -823,6 +834,7 @@ local function detail(dl)
             imgui.PushStyleColor(ImGuiCol_Text, on and S.C.faint or (i == cur and S.C.text or S.C.dim))
             imgui.TextUnformatted(step)
             imgui.PopStyleColor(1)
+            pad.grow(cx - 4, cy - 2, w - 14, math.max(24, select(2, imgui.GetCursorScreenPos()) - cy))
             if not on and s ~= 'done' then
                 local line = W.count_line(step, e.key, i)
                 if line then
@@ -912,6 +924,8 @@ local OPTIONS = {
     { 'Steps' },
     { 'autotick', 'Tick steps by themselves', 'Talking to its NPC, reaching its zone, having its items, defeating its monsters.' },
     { 'autotick_say', 'Say so in chat', 'A line in chat for each step ticked that way.' },
+    { 'Controller' },
+    { 'pad_swap', 'Swap choose and back', 'The other way round than the game has them.', off = true },
     { 'Updates' },
     { 'update_check', 'Look for new versions', 'Once after you log in. You are asked before anything is installed. Needs VanaCore.' },
 }
@@ -937,7 +951,24 @@ local function first_settings(cfg)
     end
     if not mine then imgui.GetWindowDrawList():AddText({ kx + 6, y + 5 }, S.col(S.C.accent), 'Now: ' .. W.key_name(cfg.key)) end
     S.unfont(p)
-    imgui.SetCursorScreenPos({ x, y + 34 })
+    local function pick(label, y, list, now, id, set)          -- a row of choices
+        local p = S.font('body')
+        imgui.GetWindowDrawList():AddText({ x, y + 5 }, S.col(S.C.text), label)
+        local kx = x + imgui.CalcTextSize(label) + 14
+        for i, k in ipairs(list) do
+            local on = now == k[1]
+            local hit, kw = S.button(id .. i, k[2], kx, y, on and S.C.accent or S.C.dim)
+            if hit then set(k[1]); changed() end
+            if on then imgui.GetWindowDrawList():AddLine({ kx + 6, y + 30 }, { kx + kw - 6, y + 30 }, S.col(S.C.accent), 2) end
+            kx = kx + kw + 6
+        end
+        S.unfont(p)
+    end
+    local combos = {}
+    for i, o in ipairs(pad.OPEN) do combos[i] = { o[1], pad.open_name(o[1]) } end
+    pick('With a controller', y + 36, combos, cfg.pad_open, '##way_pad_open_', function(v) cfg.pad_open = v end)
+    pick('Buttons shown as', y + 72, { { 'auto', 'Automatic' }, { 'ps', 'PlayStation' }, { 'xbox', 'Xbox' }, { 'switch', 'Nintendo' } }, cfg.pad_look or 'auto', '##way_pad_look_', function(v) cfg.pad_look = v end)
+    imgui.SetCursorScreenPos({ x, y + 108 })
     imgui.Dummy({ 1, 2 })
     imgui.PushItemWidth(240)
     local wide = { cfg.tracker_w or 320 }
@@ -1012,11 +1043,69 @@ end
 -----------------------------------
 -- the window
 -----------------------------------
+-- what the controller does here (core/pad.lua)
+pad.prefer = { overview = '^##way_[ne][_e]', here = '^##way_e_', update = '^##way_up_later$', hunts = '^##way_hunt_[%u]' }
+local BACK = { ['##way_right'] = '##way_list_scroll', ['##way_sheet'] = '##way_list_scroll', ['##way_hunt_sheet'] = '##way_hunt_list', ['##way_unl_right'] = '##way_unl_left' }
+function pad.hooks.toggle()
+    if pad.live() then
+        keys.on, menu.on, W.open[1] = nil, nil, false
+        pad.release()
+        return
+    end
+    local U = require('core.update')
+    if not (W.open[1] or menu.on or U.shown and U.found) then W.open[1] = true end
+    pad.take()
+end
+function pad.hooks.tab(by)
+    local shown, at = tabs(), 1
+    for i, t in ipairs(shown) do if t.key == W.cfg.tab then at = i end end
+    W.cfg.tab = shown[(at - 1 + by) % #shown + 1].key
+    W.search[1] = ''
+    changed()
+end
+function pad.hooks.back(layer, kid)
+    if layer == 'keys' then keys.close()
+    elseif layer == 'menu' then menu.close()
+    elseif layer == 'update' then
+        local U = require('core.update')
+        if U.state == 'found' or U.state == 'failed' then U.later() end
+    elseif BACK[kid or ''] and pad.go(BACK[kid], kid == '##way_hunt_sheet' and '##way_hunt_' .. tostring(W.cfg.hunt_sel) or '##way_e_' .. tostring(W.cfg.selected)) then
+    elseif W.search[1] ~= '' then W.search[1] = ''; changed()
+    else W.open[1] = false; pad.release() end
+end
+function pad.hooks.type(buf, size, id)
+    if id == '##way_search' then pad.hooks.find() else keys.open('Your note', buf, size) end
+end
+function pad.hooks.find()
+    local hunting = W.cfg.tab == 'hunts'
+    keys.open(hunting and 'Search monsters, gear, zones' or 'Search quests, NPCs, rewards', W.search, 64, function()
+        if W.search[1] ~= '' then pad.jump(hunting and '^##way_hunt_[%u]' or '^##way_e_') end
+    end)
+end
+pad.hooks.key = keys.key
+
+local function footer(dl, x, y)                                -- what the buttons do now
+    if not pad.on then
+        if (W.cfg.pad_open or 'off') == 'off' then return end
+        local ps = S.font('small')
+        dl:AddText({ x, y - imgui.GetTextLineHeight() / 2 }, S.col(S.C.faint), (pad.open_name():gsub('^(.-) %+ (.*)$', 'Hold %1 and press %2 to use the controller here')))
+        S.unfont(ps)
+        return
+    end
+    local id, kid = pad.focus()
+    local list = { { 'ok', 'Choose' }, { 'back', (BACK[kid or ''] or W.search[1] ~= '') and 'Back' or 'Close' } }
+    if (id or ''):find('^##way_e_') or (id or ''):find('^##way_next_') then list[#list + 1] = { 'more', 'Pin, hide, more' } end
+    list[#list + 1] = { 'find', 'Search' }
+    list[#list + 1] = { 'tab_l', 'Pages', 'tab_r' }
+    pad.hints(dl, x, y, list)
+end
+
 function W.draw()
     if not W.open[1] then
         return
     end
     local cfg = W.cfg
+    pad.page = cfg.tab
     if not S.placed.main then                                  -- (fits a small screen too)
         local d = imgui.GetIO().DisplaySize
         local w = math.max(1000, math.min(cfg.win_w or 1080, (d.x or 1920) - 20))
@@ -1061,7 +1150,8 @@ function W.draw()
         header(dl, x, y, w)
 
         local top = 98
-        local ch = h - top - 14
+        local ch = h - top - 14 - ((pad.seen or pad.on) and 28 or 0)          -- (room for the buttons' line, once a controller was used)
+        if pad.seen or pad.on then footer(dl, x + 24, y + h - 26 - (S.inset or 0) / 2) end
         local full = cfg.tab == 'hunts' and pages.hunts or W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
         if full then
             imgui.SetCursorScreenPos({ x + 24, y + top })

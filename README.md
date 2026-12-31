@@ -10,6 +10,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 - **Where do I get this?** Click an item on the shopping list: who sells it, what drops it, where it's gathered or crafted. A click leads you there.
 - **Go to anyone**: `/way go` and a name leads you to any NPC, zone or monster, no quest needed.
 - **Run**: puts the stops of all your pinned quests in one short trip and lists the items to bring. Follow it with the arrow.
+- **Works with a controller**: the whole window, with a keyboard on the screen for the search and your notes (see Controller).
 - **Unlocks**: jobs, level limits, travel, bags, avatars and artifact armor, and what's left for each. Kept per character.
 - **Progress**: how far you are with each city and expansion, your fame, and what you finished lately.
 - **Currency and Stats**: your coins, marks and points, and your character in numbers with milestone cards. These two tabs need extra files on the server that aren't released yet (see Known limits).
@@ -26,7 +27,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.12.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.13.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -44,6 +45,25 @@ To load it every time, close the launcher, open `config.json` in the XI Forever 
 - **Note** on a quest opens your own notes for it. They show in the tracker too.
 - The small arrow on the tracker folds the steps away. Its width, and the key that opens the window, are at the top of the SETTINGS tab.
 - What you finish leaves the tracker by itself, and a finished mission makes room for the next one.
+
+## Controller
+
+Hold **L2** and press **R3** (LT and the right stick on an Xbox pad) to open the window. The same again closes it.
+
+| Button | Does |
+|---|---|
+| D-pad | move; hold it to keep going |
+| Cross / A | choose |
+| Circle / B | back, and close at the end |
+| Triangle / Y | on a quest: pin it, be guided there, write a note, hide it |
+| Square / X | search, with a keyboard on the screen |
+| L1, R1 | the page before, the next page |
+
+- With VanaCore, choose and back follow the game's own Confirm button. A switch on the SETTINGS tab turns them round.
+- The left stick still walks. While you hold L2 or R2, the buttons are the game's again: your macros and Mistglass's cross hotbar work as always.
+- Opened with the keyboard, the window leaves the controller to the game. Hold L2 and press R3 to use the controller in it.
+- Other button pairs, or none, are at the top of the SETTINGS tab. `/way pad` in a macro opens it too.
+- The tracker and the pop-up cards themselves are for the mouse. What they do is in the window as well.
 
 ## Updates
 
@@ -67,6 +87,7 @@ Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |
 | `/way cutscene` | hide everything during cutscenes and NPC talk, or show it again |
+| `/way pad` | open or close the window for the controller (for a macro) |
 | `/way key <key or off>` | the key for the window (`^j` is Ctrl+J, `!j` is Alt+J) |
 | `/way update` | look for a new version, and install it when there is one |
 | `/way places` | put the windows back where they started |

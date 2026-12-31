@@ -3,7 +3,7 @@ Wayfarer - ui/pages.lua
 The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), HUNTS, UNLOCKS, PROGRESS,
 CURRENCY and STATS.
 ]]
-local imgui = require('imgui')
+local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local S = require('core.style')
 local db = require('core.db')
 local state = require('core.state')
@@ -20,6 +20,7 @@ local gear = require('core.gear')
 local sources = require('core.sources')
 local keep = require('core.keep')
 local news = require('core.news')
+local pad = require('core.pad')
 
 local P = {}
 
@@ -568,7 +569,7 @@ function P.hunts(win, w, h)
                 S.unfont(p)
                 put(dl, rx + rw - tw - 12, ry + 5, on and S.C.accent or S.C.done, tag, 'small')
             end
-            if clicked then cfg.hunt_sel = m.name; win.changed() end
+            if clicked then cfg.hunt_sel = m.name; pad.jump('^##way_hunt_go$'); win.changed() end
         end
         imgui.Dummy({ 1, 6 })
     end
@@ -593,8 +594,11 @@ function P.hunts(win, w, h)
         title('Trade it')
         for _, i in ipairs(m.items) do
             local n, kept = bag.have_id(i[2])
+            local tx, ty = imgui.GetCursorScreenPos()
             text(n >= i[3] and S.C.done or S.C.text, string.format('%s  %d/%d', i[1], math.min(n, i[3]), i[3]))
-            if imgui.IsItemHovered() then item_card(i[2], i[1]) end
+            local over = imgui.IsItemHovered()
+            pad.item('##way_hunt_take_' .. i[2], tx - 4, ty, w - lw - 40, 22)
+            if over or imgui.IsItemHovered() then item_card(i[2], i[1]) end
             if n < i[3] and sources.knows(i[2]) then
                 local wx, wy = imgui.GetCursorScreenPos()
                 if S.button('##way_hunt_src_' .. i[2], 'Where do I get this?', wx, wy, S.C.accent2) then win.where(i[2], i[1]) end

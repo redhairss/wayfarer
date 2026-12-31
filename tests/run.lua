@@ -70,7 +70,12 @@ function dl:AddImage(t, a, b, u, v, c) out('IMG', names[t], a[1], a[2], b[1], b[
 function dl:AddImageRounded(t, a, b, u, v, c) dl:AddImage(t, a, b, u, v, c) end
 function dl:AddRectFilled(a, b, c, r) out('RECT', a[1], a[2], b[1], b[2], c, r or 0) end
 function dl:AddRectFilledMultiColor(a, b, c, _, d) out('GRAD', a[1], a[2], b[1], b[2], c, d) end
-function dl:AddLine(a, b, c) if a[2] == b[2] or a[1] == b[1] then out('RECT', a[1], a[2], math.max(b[1], a[1] + 1), math.max(b[2], a[2] + 1), c, 0) end end
+function dl:AddLine(a, b, c, w)
+    if a[2] == b[2] or a[1] == b[1] then w = w or 1; local x1, x2, y1, y2 = math.min(a[1], b[1]), math.max(a[1], b[1]), math.min(a[2], b[2]), math.max(a[2], b[2]); return out('RECT', x1, y1, math.max(x2, x1 + w), math.max(y2, y1 + w), c, 0) end
+    local dx, dy = b[1] - a[1], b[2] - a[2]; local l = math.sqrt(dx * dx + dy * dy); local px, py = -dy / l * (w or 1) / 2, dx / l * (w or 1) / 2
+    out('TRI', a[1] + px, a[2] + py, b[1] + px, b[2] + py, b[1] - px, b[2] - py, c); out('TRI', a[1] + px, a[2] + py, b[1] - px, b[2] - py, a[1] - px, a[2] - py, c)
+end
+function dl:AddCircle(p, r, c, _, w) for i = 0, 15 do local u, v = i / 8 * math.pi, (i + 1) / 8 * math.pi; dl:AddLine({ p[1] + r * math.cos(u), p[2] + r * math.sin(u) }, { p[1] + r * math.cos(v), p[2] + r * math.sin(v) }, c, w) end end
 function dl:AddRect(a, b, c) for _, l in ipairs({ { a[1], a[2], b[1], a[2] + 1 }, { a[1], b[2] - 1, b[1], b[2] }, { a[1], a[2], a[1] + 1, b[2] }, { b[1] - 1, a[2], b[1], b[2] } }) do out('RECT', l[1], l[2], l[3], l[4], c, 0) end end
 function dl:AddCircleFilled(a, r, c) out('RECT', a[1] - r, a[2] - r, a[1] + r, a[2] + r, c, r) end
 function dl:AddTriangleFilled(a, b, c, col) out('TRI', a[1], a[2], b[1], b[2], c[1], c[2], col) end
@@ -104,13 +109,15 @@ function I.Begin(id, _, _)
     return true
 end
 function I.End() depth.win = depth.win - 1 end
-local function clip() for i = #st, 1, -1 do local t = st[i]; if t[6][1] > 0 and t[6][2] > 0 then return out('CLIP', t[1], t[2], t[1] + t[6][1], t[2] + t[6][2]) end end out('CLIP') end
+local function clip() for i = #st, 1, -1 do local t = st[i]; if t.ew then return out('CLIP', t[1], t[2], t[1] + t.ew, t[2] + t.eh) end end out('CLIP') end
+I.reclip = clip
 NOEND = {}; SCROLL, more = {}, {}          -- how far a child is scrolled, and how far it can be (by its name)
 function I.GetScrollY() return SCROLL[st[#st][7]] or 0 end
-function I.GetScrollMaxY() local t = st[#st]; local m = math.max(0, cy + I.GetScrollY() - t[2] - t[6][2]); more[t[7]] = m; return m end
+function I.SetScrollY(v) SCROLL[st[#st][7]] = v end
+function I.GetScrollMaxY() local t = st[#st]; local m = math.max(0, cy + I.GetScrollY() - t[2] - wh); more[t[7]] = m; return m end
 if os.getenv('ASHITA43') then ImGuiChildFlags_None = 0 end          -- (Ashita 4.3 has the name, and takes no true or false here; older ones take nothing else)
-function I.BeginChild(id, s, flags) assert(type(id) == 'string' and type(s) == 'table' and type(flags) == (os.getenv('ASHITA43') and 'number' or 'boolean'), 'sol: no matching function call takes this number of arguments and the specified types'); depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id, maxb = MAXB }; MAXB, SETY = cy, nil; clip(); cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
-function I.EndChild() if cy == SETY and cy > MAXB + 0.5 then NOEND[st[#st][7]] = true end depth.child = depth.child - 1; local t = table.remove(st); MAXB, SETY = t.maxb, nil; clip(); cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
+function I.BeginChild(id, s, flags) assert(type(id) == 'string' and type(s) == 'table' and type(flags) == (os.getenv('ASHITA43') and 'number' or 'boolean'), 'sol: no matching function call takes this number of arguments and the specified types'); depth.child = depth.child + 1; st[#st + 1] = { cx, cy, ww, sx, wx, s, id, maxb = MAXB, wy = wy, wh = wh, ew = s[1] > 0 and s[1] or ww - (cx - wx), eh = s[2] > 0 and s[2] or wy + wh - cy }; MAXB, SETY = cy, nil; clip(); wh = s[2] > 0 and s[2] or wy + wh - cy; wy = cy; cy = cy - (SCROLL[id] or 0); wx = cx; if s[1] > 0 then ww = s[1] else ww = ww - (cx - wx) end pad = { 0, 0 }; sx = cx; return true end
+function I.EndChild() if cy == SETY and cy > MAXB + 0.5 then NOEND[st[#st][7]] = true end depth.child = depth.child - 1; local t = table.remove(st); MAXB, SETY = t.maxb, nil; clip(); wy, wh = t.wy, t.wh; cx, cy, ww, sx, wx = t[4], t[2] + t[6][2], t[3], t[4], t[5] end
 function I.GetWindowPos() return wx, wy end
 function I.GetWindowSize() return ww, wh end
 function I.GetWindowDrawList() return dl end
@@ -142,8 +149,8 @@ function I.TextWrapped(s) assert(not s:find('%%'), 'a % in formatted text'); I.T
 function I.GetIO() return { DisplaySize = D } end
 function I.SetTooltip() end
 TIPS = 0
-function I.BeginTooltip() TIPS = TIPS + 1; I.back = { cx, cy, sx, ww, wx, LASTY }; local x, y = I.GetMousePos(); wx, ww = x + 14, 350; dl:AddRectFilled({ x + 6, y + 6 }, { x + 372, y + 130 }, U({ .035, .047, .078, .97 }), 6); cx, cy = x + 16, y + 14; sx = cx end
-function I.EndTooltip() assert(I.back, 'a tooltip ended twice'); cx, cy, sx, ww, wx, LASTY = unpack(I.back); I.back = nil end
+function I.BeginTooltip() TIPS = TIPS + 1; TIPAT, np = np, nil; I.back = { cx, cy, sx, ww, wx, LASTY }; local x, y = I.GetMousePos(); if TIPAT then x, y = TIPAT[1] - 6, TIPAT[2] - 6 end out('CLIP'); wx, ww = x + 14, 350; dl:AddRectFilled({ x + 6, y + 6 }, { x + 372, y + 130 }, U({ .035, .047, .078, .97 }), 6); cx, cy = x + 16, y + 14; sx = cx end
+function I.EndTooltip() assert(I.back, 'a tooltip ended twice'); cx, cy, sx, ww, wx, LASTY = unpack(I.back); I.back = nil; I.reclip() end
 function I.IsItemClicked(b) return b == 1 and RCLICK ~= nil and LASTID == RCLICK end
 function I.IsItemActive() return HOLD ~= nil and LASTID == HOLD end
 function I.IsMouseDown() return HOLD ~= nil end
@@ -652,7 +659,7 @@ do
         cfg.pins, cfg.guide_key = { a.key, 'q:sandoria:3' }, a.key; win.finished(a); ok(cfg.pins[1] == b.key and #cfg.pins == 2 and cfg.guide_key == b.key, 'the next mission takes its place'); db.status = real
         db.status = function(x, l) if x == b then return 'locked' end return real(x, l) end; cfg.pins = { a.key }; win.finished(a); ok(#cfg.pins == 0, 'not one you cannot take yet'); db.status = real
     end
-    s0 = #said; cmd('/way help'); ok(#said == s0 + 8 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 9]:find('There is no /way hlep', 1, true), 'a word it does not know')
+    s0 = #said; cmd('/way help'); ok(#said == s0 + 9 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 10]:find('There is no /way hlep', 1, true), 'a word it does not know')
     cfg.pins, cfg.guide_key, cfg.guide_on, cfg.kills, cfg.tab, cfg.selected = {}, '', false, {}, 'overview', ''; frame(); ok(has('Go there') and has('Ctrl+J or /way'), 'the short how-to')
 end
 -- dragging, notes, the quick trip
@@ -743,6 +750,18 @@ if drawf then
         elseif what == 'peek' then win.open[1] = false; frame(); HOVER = '##way_tr_name_' .. cfg.pins[1]; I.IsItemHovered = function() return LASTID == HOVER end; MOUSE = { 1150, 110 }
         elseif what == 'cards' then win.open[1] = false; frame(nil, 12); al.card('TAKE THIS WITH YOU', S.C.active, { { text = 'Flint Stone  x4' }, { text = 'Rabbit Hide  x2' } }); al.card('LEVEL 30: 4 NEW QUESTS', S.C.open, { { text = "The Holy Crest  -  opens Dragoon" }, { text = 'I Can Hear a Rainbow  -  opens Summoner' }, { text = 'Tenshodo Showdown' }, { text = 'Unforgiven' } }); al.card('READY TO HUNT', S.C.gold, { { text = 'Kirin  -  Shining Cloth, Damascus Ingot' } }); frame(nil, 1)
         elseif what == 'hunts' then cfg.tab, cfg.hunt_sel = 'hunts', 'Kirin'; local d = require('core.hunts').by_name; cfg.wanted['i' .. d.Kirin.drops[1][2]] = true; cfg.wanted['i' .. d.Fafnir.drops[1][2]] = true; cfg.beaten = { Fafnir = 3, Genbu = 1, Kirin = 2 }; frame() end
+    elseif SCENE == 'pad' then                    -- 1.13.0: WHAT = list | sheet | menu | keys | hunts | settings | run | mouse
+        local pad, what = require('core.pad'), os.getenv('WHAT'); for _ = 1, 60 do frame(nil, 0.2) end
+        local function tap(b) handlers.dinput_button({ button = b < 40 and 32 or b, state = b < 40 and b * 1000 or 128 }); frame(); handlers.dinput_button({ button = b < 40 and 32 or b, state = b < 40 and 0xFFFFFFFF or 0 }); frame(nil, 0.2); frame() end
+        win.select('q:sandoria:2'); cfg.area_quests, win.search[1] = 'sandoria', ''; cfg.guide_on = false; frame()
+        if what == 'mouse' then pad.seen = true else pad.take(); frame(); frame() end
+        if what == 'list' then pad.jump('^##way_e_q:sandoria:3$'); frame(); frame()
+        elseif what == 'sheet' then pad.jump('^##way_tick_2$'); frame(); frame()
+        elseif what == 'menu' then pad.jump('^##way_e_q:sandoria:3$'); frame(); frame(); tap(51)
+        elseif what == 'keys' then win.search[1] = 'regin'; tap(48); tap(18); tap(18); tap(9)
+        elseif what == 'hunts' then cfg.tab, cfg.hunt_sel = 'hunts', 'Kirin'; frame(); frame(); vana = vana or {}; vana.game = { item = function() return { level = 75, jobs = 0x7E, flags = 0xC000, description = 'DEF:52 HP+30 STR+10 DEX+10\nEvasion skill +10\nEnhances "Double Attack" effect' } end }; pad.jump('^##way_drop_' .. require('core.hunts').by_name.Kirin.drops[1][2] .. '$'); frame(); frame(); frame(nil, 0.3)
+        elseif what == 'settings' then cfg.tab = 'settings'; frame(); frame(); pad.jump('way_set_tracker_fight'); frame(); frame()
+        elseif what == 'run' then cfg.tab = 'run'; for _ = 1, 200 do frame(nil, 0.1) end end
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else local k = os.getenv('PAGE_OF') or 'q:sandoria:2'; win.select(k); cfg.area_quests = k:match(':(%a+):') end
     draw_on = true; frame(); drawf:close()
 end
@@ -828,6 +847,91 @@ if not drawfile then                              -- 1.12.0: pin when accepted, 
     for i = said0 + 1, #said do local s = said[i]; if s:find(' stopped: ') then ok(false, s) end end
     entity.GetStatusServer, entity.GetStatus = s1, s2; G.zone, G.ents[21] = 230, nil
     cfg.tab = 'settings'; frame(); for _, k in ipairs({ 'tracker_fight', 'pin_new', 'alert_level', 'alert_take' }) do local hit; for id in pairs(ids) do if id:find('##way_set_' .. k .. '$') then hit = id end end; frame(hit); ok(cfg[k] == false, 'switch ' .. k); frame(hit); ok(cfg[k] == true, 'and back') end
+end
+if not drawfile then                              -- 1.13.0: the controller
+    local pad, menu, keys, hunts = require('core.pad'), require('ui.menu'), require('ui.keys'), require('core.hunts')
+    local cfg, said0 = win.cfg, #said
+    local POV = { up = 0, right = 9000, down = 18000, left = 27000 }
+    local N = { square = 48, cross = 49, circle = 50, triangle = 51, l1 = 52, r1 = 53, l2 = 54, r2 = 55, options = 57, l3 = 58, r3 = 59 }
+    local function d(b, on) local e; if POV[b] then e = { button = 32, state = on and POV[b] or 0xFFFFFFFF } else e = { button = N[b], state = on and 128 or 0 } end handlers.dinput_button(e); return e.blocked end
+    local function x(b, s) local e = { button = b, state = s }; handlers.xinput_button(e); return e.blocked end
+    local function tap(b) local a = d(b, true); frame(); local c = d(b, false); frame(nil, 0.1); frame(); return a, c end
+    local function chord() d('l2', true); local a = d('r3', true); frame(); d('r3', false); d('l2', false); frame(); frame(); return a end
+    local function at() return (pad.focus()) or '' end
+    cfg.pins, cfg.wallet_on, cfg.tab, win.search[1], win.open[1], cfg.selected, cfg.filter, cfg.hidden = {}, false, 'quests', '', false, '', 'all', {}
+    cfg.area_quests = 'sandoria'; G.zone = 230; win.changed(); frame(nil, 1); frame()
+    -- closed: the game has every button
+    for b in pairs(N) do ok(not d(b, true) and not d(b, false), 'closed: the game gets ' .. b) end
+    for b in pairs(POV) do ok(not d(b, true) and not d(b, false), 'closed: and ' .. b) end
+    frame(); ok(not win.open[1], 'and nothing opens'); frame(nil, 1)
+    ok(not d('r3', true) and not d('l2', true), 'the other way round is not it'); d('r3', false); d('l2', false); frame(); ok(not win.open[1], 'still closed'); frame(nil, 1)
+    -- opened with the mouse: the pad stays the game's
+    win.open[1] = true; frame(); frame(); ok(not d('down', true) and not d('down', false) and not d('cross', true) and not d('cross', false), 'opened with the key: the game keeps the pad')
+    ok(has('use the controller here'), 'the way to use it is told'); win.open[1] = false; frame(nil, 1)
+    ok(chord() == true and win.open[1] and pad.on, 'L2 + R3 opens it'); ok(at() == '##way_area_questsandoria', 'the first area is in focus: ' .. at()); ok(has('Choose') and has('Pages'), 'with a line for the buttons')
+    local a, b = tap('down'); ok(a and b, 'the D-pad is ours, press and release'); ok(at() == '##way_area_questbastok', 'down: the next one: ' .. at())
+    tap('up'); ok(at() == '##way_area_questsandoria', 'and up again'); tap('right'); ok(at():find('^##way_e_') or at():find('^##way_f_'), 'right: the list: ' .. at())
+    for _ = 1, 3 do if at():find('^##way_f_') then tap('down') end end; ok(at():find('^##way_e_'), 'a quest: ' .. at())
+    local q = at(); tap('down'); ok(at() ~= q and at():find('^##way_e_'), 'the next quest'); tap('up'); ok(at() == q, 'and back')
+    local a1 = d('cross', true); frame(); frame(); d('cross', false); ok(a1 and cfg.selected == q:sub(9), 'Cross opens it'); frame(); ok(at() == '##way_guide' or at() == '##way_pin', 'and goes to its buttons: ' .. at())
+    tap('circle'); ok(at() == q and win.open[1], 'Circle: back to the list: ' .. at())
+    -- the menu
+    tap('triangle'); ok(menu.on and menu.on.key == q:sub(9), 'Triangle: its menu'); frame(); ok(at() == '##way_menu_1', 'its first line: ' .. at()); tap('cross'); ok(win.pinned(q:sub(9)) and menu.on == nil, 'pinned from there'); frame(); ok(at() == q, 'the list again')
+    tap('triangle'); tap('circle'); ok(menu.on == nil and win.open[1], 'Circle closes only the menu')
+    -- held down: goes on, and the list scrolls along
+    d('down', true); for _ = 1, 120 do frame(nil, 0.05) end; d('down', false); frame(); ok((SCROLL['##way_list_scroll'] or 0) > 200, 'held: it runs down the list: ' .. tostring(SCROLL['##way_list_scroll'])); local f = pad.at['main:quests']; ok(f.y > 300 and f.y + f.h <= 60 + 660 + 300, 'and stays in sight: ' .. f.y)
+    local here = at(); frame(nil, 1); frame(nil, 1); ok(at() == here, 'let go: it stops')
+    d('up', true); for _ = 1, 400 do frame(nil, 0.05) end; d('up', false); frame(); ok(SCROLL['##way_list_scroll'] == 0, 'and all the way up: ' .. tostring(SCROLL['##way_list_scroll']))
+    -- pages
+    tap('r1'); ok(cfg.tab == 'here', 'R1: the next page'); tap('l1'); tap('l1'); ok(cfg.tab == 'missions', 'L1: the one before'); for _ = 1, 9 do tap('r1') end; ok(cfg.tab == 'missions', 'all the way round')
+    -- L2 or R2 held: macros
+    d('l2', true); ok(not d('cross', true) and not d('cross', false) and not d('left', true) and not d('left', false), 'L2 held: the game (or the cross hotbar) has the buttons'); d('l2', false); x(16, 200); ok(not x(12, 1) and not x(12, 0), 'an XInput trigger too'); x(16, 0)
+    local e = { button = 49, state = 128, blocked = true }; local p0 = #said; handlers.dinput_button(e); d('cross', false); frame(); ok(win.open[1], 'a press another add-on took is not ours')
+    -- both ways at once: one press
+    cfg.tab, cfg.area_quests = 'quests', 'sandoria'; pad.at['main:quests'] = nil; frame(); frame(); local s0 = at(); d('down', true); x(1, 1); d('down', false); x(1, 0); frame(); frame(); ok(s0 == '##way_area_questsandoria' and at() == '##way_area_questbastok', 'a pad heard twice counts once: ' .. at())
+    -- XInput alone
+    pad.kind, pad.ps = 'ps', nil; frame(nil, 0.2); ok(x(1, 1) and x(1, 0), 'XInput: ours'); frame(); frame(); ok(at() ~= '##way_area_questbastok' and pad.kind == 'xbox' and has('LB'), 'moved, and the Xbox names: ' .. at()); frame(nil, 0.2); d('up', true); d('up', false); frame(); pad.ps, pad.kind = true, 'ps'
+    -- the mouse takes over, and the pad again
+    MOUSE = { 700, 500 }; frame(); ok(not pad.by, 'the mouse moved: no frame'); local w0 = at(); tap('down'); ok(pad.by and at() == w0, 'the first press shows where it was'); MOUSE = nil; frame(); tap('down'); tap('down')
+    -- the keyboard
+    tap('square'); ok(keys.on, 'Square: the keyboard'); frame(); ok(at() == '##way_kb_k1_1', 'on the 1: ' .. at())
+    local function type_(s) for c in s:gmatch('.') do local hit; if c == ' ' then hit = '##way_kb_space' else for r, row in ipairs({ '1234567890', 'qwertyuiop', "asdfghjkl'", 'zxcvbnm,.-' }) do local i = row:find(c, 1, true); if i then hit = '##way_kb_k' .. r .. '_' .. i end end end pad.at.keys = { id = hit, x = 0, y = 0, w = 1, h = 1 }; tap('cross') end end
+    tap('down'); ok(at() == '##way_kb_k2_1', 'down: q: ' .. at()); tap('right'); ok(at() == '##way_kb_k2_2', 'right: w'); type_('regix'); tap('square'); ok(win.search[1] == 'regi', 'typed, and Square takes one back: ' .. win.search[1]); type_('ne'); ok(win.search[1] == 'regine' and has('Flyers for Regine'), 'the list follows')
+    tap('options'); ok(keys.on == nil, 'Options: done'); frame(); frame(); ok(at():find('^##way_e_'), 'and on to the first one found: ' .. at())
+    tap('circle'); ok(win.search[1] == '' and win.open[1], 'Circle: the search is emptied first')
+    -- a note
+    win.guide(nil); win.select('q:sandoria:2'); frame(); frame(); ok(at() == '##way_guide', 'opened: Guide me: ' .. at()); tap('cross'); ok(cfg.guide_key == 'q:sandoria:2', 'and it guides'); tap('cross'); tap('right'); ok(at() == '##way_note_go', 'Note: ' .. at()); tap('cross'); ok(keys.on, 'the keyboard for the note'); type_('hi you'); tap('circle'); ok(cfg.notes['q:sandoria:2'] == 'hi you', 'kept: ' .. tostring(cfg.notes['q:sandoria:2'])); cfg.notes['q:sandoria:2'] = nil
+    if jmode == 'journal' then cfg.ticks = {}; frame(); pad.at['main:quests'] = nil; pad.jump('^##way_tick_1$'); frame(); frame(); ok(at() == '##way_tick_1', 'a step'); tap('cross'); ok(cfg.ticks['q:sandoria:2'] == '1', 'ticked'); tap('down'); ok(at() == '##way_tick_2', 'the next step: ' .. at()); tap('left'); ok(at():find('^##way_e_'), 'left: the list: ' .. at()); cfg.ticks = {} end
+    -- hunts: a card beside a drop, a star, back
+    cfg.tab, cfg.hunt_sel, pad.at['main:hunts'] = 'hunts', '', nil; frame(); frame(); ok(at():find('^##way_hunt_%u'), 'a monster: ' .. at()); tap('cross'); frame(); ok(at() == '##way_hunt_go', 'its Guide me: ' .. at())
+    local m = hunts.by_name[cfg.hunt_sel]; pad.jump('^##way_drop_' .. m.drops[1][2] .. '$'); vana = vana or {}; local g0 = vana.game; vana.game = { item = function() return { level = 75, jobs = 0x7E, flags = 0, description = 'DEF:52' } end }; frame(); TIPAT = nil; local t0 = TIPS; frame(); ok(TIPS == t0 + 1 and TIPAT, 'the card of the one in focus'); vana.game = g0
+    tap('cross'); ok(cfg.wanted['i' .. m.drops[1][2]], 'starred'); tap('cross'); ok(next(cfg.wanted) == nil, 'and not'); tap('circle'); ok(at() == '##way_hunt_' .. m.name, 'Circle: back to the monster: ' .. at())
+    -- settings: switches, sliders
+    cfg.tab, pad.at['main:settings'] = 'settings', nil; frame(); frame(); pad.jump('^Tracker width'); frame(); frame(); local tw = cfg.tracker_w; tap('right'); ok(cfg.tracker_w > tw, 'a slider: right is more'); tap('left'); ok(cfg.tracker_w == tw, 'left is less'); tap('down'); ok(at():find('way_set_tracker_on'), 'the first switch: ' .. at()); tap('cross'); ok(cfg.tracker_on == false, 'off'); tap('cross'); ok(cfg.tracker_on == true, 'on')
+    frame('##way_pad_open_4'); ok(cfg.pad_open == 'off', 'the pair can be nothing'); frame('##way_pad_open_1'); frame('##way_pad_look_3'); frame(); ok(cfg.pad_look == 'xbox' and has('LB'), 'names picked'); frame('##way_pad_look_1')
+    local seen = {}; for _ = 1, 70 do seen[at()] = true; tap('down') end; local miss = {}; for id in pairs(ids) do if id:find('way_set_') and not seen[id] then miss[#miss + 1] = id end end; ok(#miss == 0, 'every switch can be reached: ' .. table.concat(miss, ', ')); ok(seen['##way_places'] or seen['##way_check_update'], 'and the buttons at the end')
+    cfg.pad_swap = true; tap('cross'); ok(not win.open[1], 'swapped: Cross is back'); cfg.pad_swap = false; frame(nil, 1)
+    -- the game's own Confirm on Circle
+    vana = vana or {}; local gp = vana.gamepad; vana.gamepad = { bindings = function() return { xinput = false, confirm = 2, cancel = 1 } end }; ok(chord(), 'opened again'); cfg.tab = 'quests'; frame(); tap('circle'); ok(win.open[1], 'Circle chooses there'); vana.gamepad = gp
+    -- every page: walk about, nothing breaks, nothing is lost
+    cfg.wallet_on = true
+    for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'hunts', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do cfg.tab = t; frame(); frame(); for _, k in ipairs({ 'down', 'down', 'right', 'down', 'right', 'up', 'left', 'left', 'down', 'up', 'up', 'up', 'up' }) do tap(k); ok(at() ~= '' and ids[at()] or at():sub(1, 3) == '#' .. '##' or at():find('Tracker width') or at() == '##way_search' or at():find('##way_range') or at():find('take'), t .. ' ' .. k .. ': ' .. at()) end end
+    cfg.wallet_on = false; cfg.tab = 'quests'; cfg.area_quests, win.search[1] = 'jeuno', 'the'; win.changed(); for _ = 1, 20 do frame() end
+    local function speed() local t0 = realclock(); for _ = 1, 100 do frame() end return (realclock() - t0) * 10 end
+    local with = speed(); pad.on = false; frame(); local without = speed(); pad.take(); realprint(string.format('a long list: %.2f ms a frame, with the controller %.2f ms', without, with)); ok(with < without + 2, 'the controller costs little'); win.search[1] = ''; frame(); frame()
+    -- closing
+    ok(chord() and not win.open[1] and not pad.on, 'L2 + R3 closes it'); ok(not d('cross', true), 'and the game has the pad'); d('cross', false); frame(nil, 3)
+    chord(); cfg.tab = 'quests'; pad.at = {}; frame(); frame(); tap('circle'); ok(not win.open[1], 'Circle on the first column closes too')
+    -- the button that closed it: its release is ours as well
+    frame(nil, 3); chord(); pad.at = {}; frame(); frame(); d('circle', true); frame(); frame(nil, 1); frame(); ok(not win.open[1] and d('circle', false) == true, 'the release of the press that closed it')
+    -- a macro
+    frame(nil, 5); cmd('/way'); ok(win.open[1] and not pad.on, 'typed: not for the pad'); cmd('/way'); frame(nil, 1); d('l2', true); d('cross', true); d('cross', false); d('l2', false); cmd('/way'); ok(pad.on, 'a macro pressed on the controller: for the pad'); frame(); frame(); ok(d('down', true), 'its buttons are ours'); d('down', false); cmd('/way'); frame(nil, 1); frame(); ok(not pad.on, 'closed')
+    cmd('/way pad'); frame(); ok(win.open[1] and pad.on, '/way pad'); cmd('/way pad'); frame(); ok(not win.open[1], 'and away'); frame(nil, 5)
+    d('l2', true); d('l2', false); cmd('/way where honey'); frame(); frame(); ok(menu.on and pad.on and at():find('^##way_menu_'), 'a card on its own: ' .. at()); tap('circle'); ok(menu.on == nil, 'closed'); frame(nil, 1); frame(); ok(not pad.on, 'and the pad is the game\'s'); require('core.go').stop(cfg)
+    -- the update card
+    local U = require('core.update'); local s = { U.shown, U.state, U.found }; U.shown, U.state, U.found = true, 'found', { version = '9.9.9', notes = {} }; frame(); chord(); ok(pad.on and not win.open[1] and at() == '##way_up_later', 'the card for a new version: ' .. at()); frame(nil, 1); frame(); tap('cross'); ok(not U.shown, 'Later'); U.shown, U.state, U.found = unpack(s, 1, 3); frame(nil, 1); frame()
+    cfg.pad_open = 'off'; ok(not chord() and not win.open[1], 'switched off: nothing opens'); cfg.pad_open = 'l2r3'
+    for i = said0 + 1, #said do if said[i]:find(' stopped: ') then ok(false, said[i]) end end
 end
 if not drawfile then                              -- hidden during cutscenes, when asked for
     local cfg = win.cfg

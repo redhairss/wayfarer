@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.0
+
+- New: Wayfarer works with a controller. Hold L2 and press R3 to open or close the window (LT and the right stick on an Xbox pad). The D-pad moves, Cross chooses, Circle goes back, L1 and R1 turn the pages.
+- New: Triangle on a quest opens its menu (pin it, be guided there, write a note, hide it). Square opens the search with a keyboard on the screen, and notes use that keyboard too.
+- New: a line at the bottom of the window shows what each button does, with PlayStation, Xbox or Nintendo names. Item cards open beside what you're on.
+- The left stick still walks while the window is open, and while you hold L2 or R2 your macros and Mistglass's cross hotbar work as always. Choose and back follow the game's own Confirm button (with VanaCore).
+- New: `/way pad` opens the window for the controller from a macro. The SETTINGS tab has other button pairs, or none.
+- With a mouse and keyboard nothing changes: opened with the key, the window leaves the controller to the game.
+
 ## 1.12.0
 
 - New: "Where do I get this?" Click an item on the shopping list, or type `/way where rabbit hide`: who sells it, what drops it and how often, where it is gathered or fished, who crafts it. Click a line and the arrow leads you there.

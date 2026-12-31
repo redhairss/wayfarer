@@ -7,7 +7,7 @@ This needs VanaCore; it is in a file of its own because VanaCore tells an add-on
 ]]
 
 local bit = require('bit')
-local imgui = require('imgui')
+local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local S = require('core.style')
 local U = { state = 'idle', shown = false, note = '', part = 0 }
 local LIST = 'https://github.com/redhairss/wayfarer/releases/latest/download/files.json'

@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.12.0'
+addon.version = '1.13.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -24,6 +24,7 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way cutscene       hide everything during cutscenes and while you talk to an NPC
   /way look           Mistglass's look or Wayfarer's own (it starts again to change)
   /way key <key|off>  the key that opens the window (^j is Ctrl+J, !j is Alt+J)
+  /way pad            the window with the controller, open or close (for a macro)
   /way update         look for a new version, and install it when there is one
   /way places         put the windows back where they started
   /way reload         read the quest data again
@@ -48,6 +49,8 @@ local tracker = require('ui.tracker')
 local alerts = require('ui.alerts')
 local arrow = require('ui.arrow')
 local menu = require('ui.menu')
+local keys = require('ui.keys')
+local pad = require('core.pad')
 local quick = require('core.quick')
 local autotick = require('core.autotick')
 local camp = require('core.camp')
@@ -107,6 +110,9 @@ local defaults = T{
     autotick = true,
     autotick_say = true,     -- the chat line for each step ticked by itself
     key = '^j',              -- '' for none
+    pad_open = 'l2r3',       -- the two buttons that open the window with a controller (core/pad.lua), or 'off'
+    pad_look = 'auto',       -- how the buttons are drawn: auto, ps, xbox, switch
+    pad_swap = false,        -- choose and back the other way round than in the game
     alert_done = true,       -- the card for a finished quest
     go_ships = true,         -- the ways the guide may use (core/graph.lua)
     go_crystals = true,
@@ -156,7 +162,7 @@ local function use(s)
         end
     end
     window.cfg = cfg
-    graph.cfg, fame.cfg, unlocks.cfg, sources.cfg = cfg, cfg, cfg, cfg
+    graph.cfg, fame.cfg, unlocks.cfg, sources.cfg, pad.cfg = cfg, cfg, cfg, cfg, cfg
     keep.reset()
     news.reset()
     go.on = nil
@@ -425,7 +431,21 @@ ashita.events.register('text_in', 'wayfarer_text', function(e)
     end
 end)
 
+for name, hear in pairs({ dinput_button = pad.dinput, xinput_button = pad.xinput }) do
+    ashita.events.register(name, 'wayfarer_' .. name, function(e)
+        if cfg == nil then return end
+        local ok, ours = pcall(hear, e)
+        if ok and ours then e.blocked = true end
+    end)
+end
+
+local command
 ashita.events.register('command', 'wayfarer_command', function(e)
+    local was, card = window.open[1], menu.on
+    command(e)
+    if (window.open[1] and not was or menu.on ~= nil and menu.on ~= card) and pad.recent() then pad.take() end      -- (a macro on the controller)
+end)
+function command(e)
     local args = e.command:args()
     if #args == 0 or (args[1]:lower() ~= '/way' and args[1]:lower() ~= '/wayfarer') then
         return
@@ -532,6 +552,8 @@ ashita.events.register('command', 'wayfarer_command', function(e)
         cfg.autotick = not cfg.autotick
         say('Ticking steps by themselves ' .. (cfg.autotick and 'on.' or 'off.'))
         save_soon()
+    elseif sub == 'pad' or sub == 'controller' then
+        pad.hooks.toggle()
     elseif sub == 'cutscene' or sub == 'cutscenes' then
         cfg.hide_scenes = not cfg.hide_scenes
         say('Hiding during cutscenes and NPC talk ' .. (cfg.hide_scenes and 'on.' or 'off.'))
@@ -565,10 +587,12 @@ ashita.events.register('command', 'wayfarer_command', function(e)
             '/way keep lists what you carry that a quest still wants, so you do not sell it.',
             '/way run plans your pinned quests as one trip. /way quick 15 finds a trip of 15 minutes, again ends it.',
             'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick, cutscene',
+            '/way pad opens the window for the controller (for a macro; ' .. pad.open_name() .. ' does the same).',
             '/way key ^j sets the key (^ is Ctrl, ! is Alt), /way key off takes it away.',
             '/way look, /way places (windows back), /way update, /way reload' }) do say(line) end
     end
-end)
+end
+
 
 -- in a cutscene, and a moment after it (one often follows another)
 local scene_at = nil
@@ -589,6 +613,7 @@ local PARTS = {
     { 'tracker', function() tracker.draw(window) end, true },
     { 'step ticking', function() autotick.update(window, zone_name, say) end },
     { 'menu', function() menu.draw(window) end, true },
+    { 'keyboard', function() keys.draw() end, true },
     { 'arrow', function() arrow.draw(window, zone_name) end, true },
     { 'news', function() news.update(window, alerts.card) end },
     { 'alerts', function() alerts.update(window); alerts.draw(window) end, true },
@@ -614,6 +639,7 @@ ashita.events.register('d3d_present', 'wayfarer_present', function()
     if S.quiet and os.clock() < S.quiet then
         return
     end
+    pad.frame()                                                  -- (what the controller pressed since the last frame)
     if S.follow then S.follow() end                              -- (the skin picked in Mistglass)
     local scene = in_scene()
     alerts.wait(scene)

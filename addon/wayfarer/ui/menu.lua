@@ -4,7 +4,8 @@ Right-click a quest or mission, in the lists or the tracker: pin it, be guided t
 M.choose shows any other list the same way (/way go, /way where).
 ]]
 
-local imgui = require('imgui')
+local pad = require('core.pad')
+local imgui = pad.imgui
 local S = require('core.style')
 local db = require('core.db')
 
@@ -37,7 +38,9 @@ function M.choose(title, rows)
 end
 
 function M.show(key)
-    local x, y = imgui.GetMousePos()
+    local x, y = pad.point()                                   -- (with the controller: by the one in focus)
+    if x == nil then x, y = imgui.GetMousePos() end
+    pad.reset('menu')
     turn = turn + 1                                            -- (a new window each time: it comes to the front)
     M.on = { key = key, x = x or 0, y = y or 0, at = os.clock(), id = turn % 8 }
 end

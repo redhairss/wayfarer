@@ -4,7 +4,7 @@ The look: YunaUI's dark glass panels, white type in TeX Gyre Adventor (the font 
 License, assets/fonts), a magenta accent, and the painted banners in assets/banners.
 ]]
 
-local imgui = require('imgui')
+local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local ffi = require('ffi')
 local d3d = require('d3d8')
 
