@@ -626,6 +626,13 @@ do
     rc('##way_e_q:sandoria:3'); pick('Guide me'); ok(cfg.guide_on and cfg.guide_key == 'q:sandoria:3', 'guided'); rc('##way_e_q:sandoria:3'); pick('Stop guiding'); ok(not cfg.guide_on, 'stopped')
     win.open[1] = false; frame(); rc('##way_tr_name_q:sandoria:3'); ok(M.on and M.on.key == 'q:sandoria:3', 'in the tracker too'); pick('Open it'); ok(win.open[1] and cfg.selected == 'q:sandoria:3', 'opened')
     rc('##way_e_q:sandoria:3'); CLOCK = CLOCK + 1; PRESSED = true; frame(); PRESSED = nil; ok(not M.on, 'a click beside it closes it'); rc('##way_e_q:sandoria:3'); pick('Unpin'); ok(not win.pinned('q:sandoria:3'), 'unpinned')
+    -- as the real game does it: the button goes down on one frame and up on a later one, and the window isn't "hovered" while its button is held
+    for _, id in ipairs({ '##way_tr_name_q:sandoria:3', '##way_e_q:sandoria:3' }) do
+        cfg.pins = { 'q:sandoria:3' }; win.open[1] = id:find('way_e_', 1, true) ~= nil; MOUSE = { 600, 300 }; rc(id); ok(M.on, 'the menu is there'); CLOCK = CLOCK + 1
+        MOUSE = { 640, 350 }; HOLD, PRESSED = '##way_menu_1', true; frame(); PRESSED = nil; frame(); ok(M.on, 'it stays while you press a choice'); HOLD = nil
+        if M.on then frame('##way_menu_1') end; ok(not win.pinned('q:sandoria:3') and not M.on, 'unpinned with a real click')
+    end
+    cfg.pins = { 'q:sandoria:3' }; win.open[1] = false; MOUSE = { 600, 300 }; rc('##way_tr_name_q:sandoria:3'); CLOCK = CLOCK + 1; MOUSE = { 100, 900 }; PRESSED = true; frame(); PRESSED = nil; ok(not M.on and win.pinned('q:sandoria:3'), 'a click beside it only closes it'); MOUSE = nil; win.open[1] = true; frame()
     -- a ninth pin says why not
     cfg.pins = {}; for _, e in ipairs(db.entries) do if #cfg.pins < 8 and e.kind == 'quest' and e.id and e.area == 'bastok' then cfg.pins[#cfg.pins + 1] = e.key end end
     local s0 = #said; win.toggle_pin('q:sandoria:2'); ok(#cfg.pins == 8 and #said == s0 + 1 and said[#said]:find('full', 1, true), 'full: says so')

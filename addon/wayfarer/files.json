@@ -1,11 +1,7 @@
 {
-"version": "1.11.0",
+"version": "1.11.1",
 "notes": [
-"New: every monster on the HUNTS tab has its full drop list, gear first, with the chance of each item and how many you can get",
-"New: the search box there finds any drop, not only gear, such as `/way hunt damascus ingot`",
-"New: point at an item there to see what it is: level, jobs and stats, in the game's own words",
-"New: gear you already own is marked in the list",
-"Changed: Guide me sits above the drops, so it's always in sight"
+"Fixed: the choices in the right-click menu (Unpin, Guide me, Open it and the rest) closed the menu without doing anything"
 ],
 "files": {
 "LICENSE": [
@@ -14,7 +10,7 @@
 ],
 "README.md": [
 7196,
-"79326641dd7d433ef4e214222dcb8ac796f896529a98222617bb1fd5ee12d96e"
+"0b197cdec8a0e0c845790a87190042e71e45078b3b2d9bcde67798b967836963"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -333,8 +329,8 @@
 "eb2bd00ee58889e5b9ba2af8d9d6c041b0be96079a56f6601dcd28d4b6c71c5c"
 ],
 "ui/menu.lua": [
-3672,
-"aee7a31e0d13f605d92e6aca229fabd7c785a8a3775f5d897c38904b1fd1304c"
+3877,
+"9909aac337bee92418805490401a8c04210a6a024bde1c145d80af67f35eaa22"
 ],
 "ui/pages.lua": [
 37498,
@@ -350,7 +346,7 @@
 ],
 "wayfarer.lua": [
 23106,
-"0e2cac68d829d914676556ea151d9aa422b5f97aec5e6ea808de524a7ff6bd15"
+"2763ae0cad9d988a4b06b9a9eee955e3e4e99674e9cef0eb66bcac7939f71b76"
 ]
 }
 }

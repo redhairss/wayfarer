@@ -70,7 +70,8 @@ function M.draw(win)
             if hot then dl:AddRectFilled({ x + 6 + ins, ry }, { x + w - 6 - ins, ry + 25 }, S.col(S.C.row_sel), 5) end
             dl:AddText({ x + 14 + ins, ry + 4 }, S.col(S.C.text), r[1])
         end
-        over = imgui.IsWindowHovered()
+        local mx, my = imgui.GetMousePos()                     -- (not IsWindowHovered: false while a button is held, so the press closed the menu before its click)
+        over = mx ~= nil and mx >= x and mx < x + w and my >= y and my < y + h
     end
     imgui.End()
     S.unfont(pushed)

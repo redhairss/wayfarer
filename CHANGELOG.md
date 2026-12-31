@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.1
+- Fixed: the choices in the right-click menu (Unpin, Guide me, Open it and the rest) closed the menu without doing anything
+
 ## 1.11.0
 - New: every monster on the HUNTS tab has its full drop list, gear first, with the chance of each item and how many you can get
 - New: the search box there finds any drop, not only gear, such as `/way hunt damascus ingot`
