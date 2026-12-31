@@ -12,6 +12,7 @@ local guide = require('core.guide')
 local route = require('core.route')
 local plan = require('core.plan')
 local hunts = require('core.hunts')
+local go = require('core.go')
 
 local A = {}
 
@@ -57,21 +58,26 @@ end
 function A.draw(win, zone_name_of)
     local cfg, ctx = win.cfg, win.ctx
     local e, stop
-    local hunt = hunts.current(cfg)
-    if hunt then e = hunt else e, stop = A.guided(cfg, ctx.level) end
+    if go.on and go.arrived(ctx, resolved.go and guide.dist or nil) then
+        win.say('You are there: ' .. go.on.label .. '.')
+        go.stop(cfg)
+    end
+    local free = cfg.guide_on and go.on or nil                 -- (/way go: before everything else)
+    local hunt = not free and hunts.current(cfg) or nil
+    if free then e = { name = free.label } elseif hunt then e = hunt else e, stop = A.guided(cfg, ctx.level) end
     if e == nil then
         guide.mark(nil, false)
         route.stop()
         return
     end
-    local status = not hunt and db.status(e, ctx.level)
-    local sig = hunt and table.concat({ 'hunt', hunt.name, hunts.spot(cfg, hunt), zone_name_of(hunt.zone_id) or '' }, '|') or table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version), stop and ('run' .. stop.n) or '' }, '|')
+    local status = not hunt and not free and db.status(e, ctx.level)
+    local sig = free and 'go' .. go.version or hunt and table.concat({ 'hunt', hunt.name, hunts.spot(cfg, hunt), zone_name_of(hunt.zone_id) or '' }, '|') or table.concat({ e.key, status, tostring(cfg.ticks[e.key]), tostring(ctx.zone_id), tostring(state.version), stop and ('run' .. stop.n) or '' }, '|')
     if sig ~= resolved.sig then
         local t, why
-        if hunt then t = hunts.target(cfg, hunt, zone_name_of)
+        if free then t = free elseif hunt then t = hunts.target(cfg, hunt, zone_name_of)
         elseif stop then t = {} for k, v in pairs(stop.t) do t[k] = v end
         else t, why = guide.resolve(e, status, cfg.ticks, ctx, zone_name_of) end
-        resolved = { sig = sig, t = t, why = why or '' }
+        resolved = { sig = sig, t = t, why = why or '', go = free ~= nil }
     end
     local t = resolved.t
     local here = t and t.kind == 'npc' and t.zone_id == ctx.zone_id
@@ -134,7 +140,7 @@ function A.draw(win, zone_name_of)
         local tx = x + 72 + ins
         y = y + ins - (ins > 0 and 2 or 0)
         local ps = S.font('small')
-        local head = hunt and (#hunt.spots > 1 and string.format('HUNT, SPOT %d OF %d  -  ', hunts.spot(cfg, hunt), #hunt.spots) or 'HUNT  -  ') or stop and string.format('STOP %d OF %d  -  ', stop.n, #plan.stops) or (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
+        local head = free and 'GOING TO  -  ' or hunt and (#hunt.spots > 1 and string.format('HUNT, SPOT %d OF %d  -  ', hunts.spot(cfg, hunt), #hunt.spots) or 'HUNT  -  ') or stop and string.format('STOP %d OF %d  -  ', stop.n, #plan.stops) or (t and t.why == 'start') and 'START  -  ' or ((t and t.why == 'step') and 'NEXT  -  ' or '')
         local title = S.fit(head .. e.name:upper(), w - 84 - ins * 2)
         dl:AddText({ tx, y + 9 }, S.col(S.C.accent), title)
         S.unfont(ps)
@@ -157,11 +163,11 @@ function A.draw(win, zone_name_of)
             line2 = string.format('%d yalms', math.floor((route.left or guide.dist or 0) + 0.5))
                 .. (route.hops > 1 and ('  -  ' .. route.hops .. ' zones to ' .. t.zone) or (t.kind == 'npc' and ('  -  then ' .. t.npc) or ''))
         elseif t.kind == 'zone' then
-            line1, line2 = 'Head to ' .. t.zone, 'Then open Wayfarer for the step'
+            line1, line2 = 'Head to ' .. t.zone, free and '' or 'Then open Wayfarer for the step'
         elseif not here then
             line1, line2 = t.npc, 'In ' .. t.zone
         elseif guide.dist and guide.dist <= 4 then
-            line1, line2 = t.npc, not hunt and 'Right here' or #hunt.spots > 1 and 'Not here? Press Next spot in HUNTS' or 'Trade the item here'
+            line1, line2 = t.npc, free and 'Right here' or not hunt and 'Right here' or #hunt.spots > 1 and 'Not here? Press Next spot in HUNTS' or 'Trade the item here'
         else
             line1 = t.npc
             line2 = guide.dist and string.format('%d yalms%s', math.floor((route.left or guide.dist) + 0.5), t.live and '' or '  (map spot)') or ''
@@ -174,12 +180,12 @@ function A.draw(win, zone_name_of)
         -- click: open the quest; right-click: stop guiding
         local hov = imgui.IsWindowHovered()                   -- (no button over it, so the plate still drags)
         if hov and imgui.IsMouseClicked(1) then
-            if hunt then win.hunt(nil) else cfg.guide_on = false; win.on_change() end
+            if free then win.go(nil) elseif hunt then win.hunt(nil) else cfg.guide_on = false; win.on_change() end
         elseif hov and imgui.IsMouseDoubleClicked(0) then
-            if hunt then cfg.tab, cfg.hunt_sel, win.search[1], win.open[1] = 'hunts', hunt.name, '', true; win.changed() else win.select(e.key) end
+            if free then win.open[1] = true elseif hunt then cfg.tab, cfg.hunt_sel, win.search[1], win.open[1] = 'hunts', hunt.name, '', true; win.changed() else win.select(e.key) end
         end
         if hov then
-            imgui.SetTooltip(hunt and 'Drag to move.  Double-click: open the hunt.  Right-click: stop the hunt.' or 'Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/way guide).')
+            imgui.SetTooltip(free and 'Drag to move.  Right-click: stop.' or hunt and 'Drag to move.  Double-click: open the hunt.  Right-click: stop the hunt.' or 'Drag to move.  Double-click: open the quest.  Right-click: hide the arrow (/way guide).')
         end
     end
     imgui.End()

@@ -1,7 +1,11 @@
 {
-"version": "1.11.1",
+"version": "1.12.0",
 "notes": [
-"Fixed: the choices in the right-click menu (Unpin, Guide me, Open it and the rest) closed the menu without doing anything"
+"New: \"Where do I get this?\" Click an item on the shopping list, or type `/way where rabbit hide`: who sells it, what drops it and how often, where it is gathered or fished, who crafts it. Click a line and the arrow leads you there.",
+"New: `/way go NAME` leads you to anyone, any zone or any monster's area, with or without a quest. It ends by itself when you are there.",
+"New: a quest you accept goes on the tracker by itself. While you fight, the tracker shows only the names. Point at a name to see the next steps.",
+"New: cards for the right moment: what to take from your Mog House for your pinned quests, and the quests a new level opens (the ones for a job first).",
+"New: on the RUN tab (or `/way keep`), \"Don't sell these\": what you carry that an unfinished quest still asks for."
 ],
 "files": {
 "LICENSE": [
@@ -9,8 +13,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-7196,
-"0b197cdec8a0e0c845790a87190042e71e45078b3b2d9bcde67798b967836963"
+8323,
+"b47cb1ac6d6f20516de33962ff52bbf322c710cc38d82f558650f0674f85d7fa"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -200,6 +204,10 @@
 97225,
 "1ffa9d5cdfdfd1aa53ff36f942f7abc0421ed2a594587f312cdf5526328e9ea3"
 ],
+"cdata/sources.lua": [
+491907,
+"ea0e2ec320909c9ec562e3e9f96412b45e632e7b4fd1efde03d7d5fab54bc821"
+],
 "cdata/walkthroughs.lua": [
 46787,
 "67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
@@ -209,12 +217,12 @@
 "67ea8b1a4be0d2c4baa37c9624612ea5598eac339eeaad97ebf799a56d74271f"
 ],
 "core/autotick.lua": [
-10187,
-"cf4e29ec9c2556c9528958224956bd9bd476ac714bc8d7d2a1cbe61b14da75db"
+10837,
+"ca507b6fd6c39ef26db0864e694aa56fd559205d81e7886775789f39e0f5c18f"
 ],
 "core/bag.lua": [
-7162,
-"84c5371d4b0edde19e9fbd4a95273ff376f8de84e4c4c8dd03658654e78d291f"
+7183,
+"cba42a9105c77a2a3a65de67305457a0d0bb03612a76df73bd6bfead9d8a5c5d"
 ],
 "core/camp.lua": [
 1658,
@@ -232,6 +240,10 @@
 2397,
 "dd69f26fa35e1ca6376862085224a83b00627bdcb019483e16303d838efacc72"
 ],
+"core/go.lua": [
+3387,
+"8516fc886023acb5de685fb4f199b911f1a0de9d1f977e72159fbec65f57afab"
+],
 "core/graph.lua": [
 10865,
 "ebb3c6fcbdedbcb3134e347e784070f0aa6a44c08fd50d3ed6e3d16340552cee"
@@ -241,8 +253,12 @@
 "f9a0157404617d7008122e3b3919c469105806270704596a1927221dd31c12b1"
 ],
 "core/hunts.lua": [
-3962,
-"b30016bfb2341149f03cd5488327bba31fd0778bbb05e87dccde37037d7a1769"
+4031,
+"3c2d34ab1a9a4f307001dd149fbcad72042a8f3d2a02cdef57dbe84466a56cf8"
+],
+"core/keep.lua": [
+2662,
+"ebf4e8387128f3627e3b892f6513ecad05fc4c1063bfdfbb6beb421707ddb3ed"
 ],
 "core/miles.lua": [
 4242,
@@ -256,13 +272,17 @@
 13929,
 "023508b9f44ccb7c4eb741eda1a90140857670b77b0796afe177f37194e2e701"
 ],
+"core/news.lua": [
+3913,
+"6da07c8870b999d5de68e93585b1a08241f7d90d0b518d6becaeb75e91abae38"
+],
 "core/plan.lua": [
 8309,
 "cd96b889295dcffb35c51b847a0f450b1b872e38675bd33efabcddb144d0b172"
 ],
 "core/quick.lua": [
-9067,
-"58a2a608e1c994a784922c4cbb2c771fe3a5e3e68b384ba133c62eb6bf1e1a21"
+9097,
+"f909debdef5c112568eff34897ac1606cab5b51e74f2f19c27de4e87747e3a6c"
 ],
 "core/route.lua": [
 8913,
@@ -271,6 +291,10 @@
 "core/skin.lua": [
 15879,
 "b7d74c46731f5b2457927e2c77643123b05523134d8e6190abad6afd8db4a6f5"
+],
+"core/sources.lua": [
+6876,
+"b628bd73f67b17b5158e3cc429af78cedbc951803bfc3a702536215ffc902bc8"
 ],
 "core/state.lua": [
 6404,
@@ -285,8 +309,8 @@
 "5e7a36025b48e4cb63025caa88da741b2e3ba024f21bff84ac72e6253063bceb"
 ],
 "core/suggest.lua": [
-5509,
-"f5930e01724f9599ba0b6fb94ffa01e5a937cbb289f87bb9921a75b127710a7b"
+5539,
+"aa89c2f722e2d73407058f3b21fd79a62551c3afedd6eecb99a0bd23f6e50fa3"
 ],
 "core/unlocks.lua": [
 9667,
@@ -312,6 +336,10 @@
 7486,
 "fc25ef682e23f1a8555174c4e270d1e31ced92cface3fea32944c1632248dda2"
 ],
+"tools/build_sources.py": [
+11130,
+"39406aec0e866c332fa5cd5402d18962e2292de8f91797beb58fdfc81ee25bcd"
+],
 "tools/build_zone_levels.py": [
 1796,
 "3b4f95f4c014b34acfa816125acd61f79cd0aedf47dfe1c481ab95f5941864b8"
@@ -321,32 +349,32 @@
 "3d8335d370ebe9e7c2d4ead902f56d872379b515432354590aa5c0e5cf9cd2c0"
 ],
 "ui/alerts.lua": [
-7151,
-"07ee3cbbd3d3599fcf0225cfc8412205d0fb5b2deb75418ebe8438d901b352bc"
+7660,
+"da16a661a4f2e0d7d9a8d6a893c74a9cd52cfc06fadf96bbba8029525da476dc"
 ],
 "ui/arrow.lua": [
-11356,
-"eb2bd00ee58889e5b9ba2af8d9d6c041b0be96079a56f6601dcd28d4b6c71c5c"
+11977,
+"34c678a3948c73d30e0e2e7a95e7346ac33a67936352ed884043ab1fde4fc9cf"
 ],
 "ui/menu.lua": [
-3877,
-"9909aac337bee92418805490401a8c04210a6a024bde1c145d80af67f35eaa22"
+4806,
+"e59b3c61a3ffdeaf2e3cb78b04851ae3341ff868922f85cb6d0875330b643581"
 ],
 "ui/pages.lua": [
-37498,
-"1e0b1d08a7a0f581f2822687adc48a1cbac27f5a27b126d2a96ae9005d26479c"
+42706,
+"7927b2d2a348a43ff06626490f3d646eb0dabdb91b3f9f322fddeb00ec3a5fa8"
 ],
 "ui/tracker.lua": [
-12823,
-"6f367840d8517c25e10ecc02ff23569cddee19893bd6e3ff5b1ebd3ff4a7bc43"
+13966,
+"12a7eed8c538bdbf1785c2837f8e98bd5cc33a52f3c2e0d340ceeb7f3b2e89a1"
 ],
 "ui/window.lua": [
-41411,
-"637b9ba630498ecdcdd52fb138f37f2a7c21d6b802982987ca3fb480df27d192"
+44465,
+"deb2da08500cb3b2db7a28f1dcea1197281e0fe415ad3723b37536ada8b62320"
 ],
 "wayfarer.lua": [
-23106,
-"2763ae0cad9d988a4b06b9a9eee955e3e4e99674e9cef0eb66bcac7939f71b76"
+26535,
+"b04c7355171f9a337fdc177896c2d80156ce891cd31daee0f134aa33b8c9c83c"
 ]
 }
 }

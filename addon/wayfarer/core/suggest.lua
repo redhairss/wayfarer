@@ -95,7 +95,7 @@ local function work(ctx, win, zone_name_of)
     local out, n = {}, 0
     for _, e in ipairs(db.entries) do
         local area = e.kind == 'quest' and db.area('quest', e.area)
-        if area and (area.era or win.cfg.all_eras) and e.id and not win.pinned(e.key) and db.status(e, ctx.level) == db.OPEN then
+        if area and (area.era or win.cfg.all_eras) and e.id and not win.pinned(e.key) and not win.cfg.hidden[e.key] and db.status(e, ctx.level) == db.OPEN then
             local s, why, d = score(e, ctx, cost, zone_name_of)
             if s and s > 0 then out[#out + 1] = { e = e, score = s, why = why, d = d } end
             n = n + 1

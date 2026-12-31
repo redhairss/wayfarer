@@ -5,13 +5,14 @@ is. One of them can be the arrow's target; it goes before the quests until you s
 ]]
 local bag = require('core.bag')
 
-local H = { groups = {}, by_name = {} }
+local H = { groups = {}, by_name = {}, by_norm = {} }
 local ok, data = pcall(require, 'cdata.hunts')
 for _, g in ipairs(ok and type(data) == 'table' and data or {}) do
     local group = { title = g.title, tag = g.tag, list = {} }
     for _, m in ipairs(g) do
         local h = { name = m[1], zone_id = m[2], gear = m[3], items = m.items, spots = m.spots, drops = m.drops or {}, group = g.title, tag = g.tag }
         group.list[#group.list + 1], H.by_name[h.name] = h, h
+        H.by_norm[require('core.db').norm(h.name)] = h
     end
     H.groups[#H.groups + 1] = group
 end

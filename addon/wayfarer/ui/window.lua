@@ -17,6 +17,8 @@ local pages = require('ui.pages')
 local menu = require('ui.menu')
 local quick = require('core.quick')
 local hunts = require('core.hunts')
+local go = require('core.go')
+local sources = require('core.sources')
 
 local W = {}
 
@@ -49,6 +51,7 @@ local FILTERS = {
     { key = 'open', text = 'Available' },
     { key = 'done', text = 'Done' },
     { key = 'locked', text = 'Locked' },
+    { key = 'hidden', text = 'Hidden' },                       -- (only while something is hidden)
 }
 
 local SCOPES = {
@@ -116,6 +119,55 @@ function W.toggle_pin(key)
     changed()
 end
 
+-- a quest you just accepted (core/autotick.lua)
+function W.accepted(e)
+    W.cfg.hidden[e.key] = nil
+    if W.cfg.pin_new == false or quick.on(W.cfg) or W.pinned(e.key) then return end
+    if #W.cfg.pins < 8 then table.insert(W.cfg.pins, e.key) elseif W.say then W.say(e.name .. ' is not on the tracker: it is full (8).') end
+    changed()
+end
+
+-- one you will never do: out of the lists, the suggestions and the cards
+function W.hide(key, on)
+    W.cfg.hidden[key] = on and true or nil
+    if on then
+        local i = W.pinned(key)
+        if i then table.remove(W.cfg.pins, i) end
+        if W.cfg.guide_key == key then W.cfg.guide_key = '' end
+    elseif next(W.cfg.hidden) == nil and W.cfg.filter == 'hidden' then
+        W.cfg.filter = 'all'
+    end
+    suggest.reset()
+    changed()
+end
+
+-- the game's number of an item known by its plain name, one we know a source of if there is one
+function W.item_id(plain)
+    local ids = (bag.names[plain] or {}).ids or {}
+    for _, id in ipairs(ids) do if sources.knows(id) then return id end end
+    return ids[1]
+end
+
+-- a card with every way to get an item; a click leads there
+function W.where(id, name)
+    local rows = {}
+    for i, r in ipairs(sources.of(id, W.ctx.zone_id, W.zone_name)) do
+        rows[i] = { r.text, r.to and function() W.go(r.to) end or nil, r.sub }
+    end
+    if #rows == 0 then rows[1] = { 'No shop, monster or craft that I know', nil, 'A quest, a chest or an event may give it' } end
+    menu.choose('Where to get ' .. (name or sources.name(id) or 'it'), rows)
+end
+
+-- the arrow to a person, zone or monster, whatever the quests say (nil: stop)
+function W.go(p)
+    go.stop(W.cfg)
+    if p then
+        go.start(W.cfg, p, W.zone_name)
+        if W.say then W.say('Leading you to ' .. p.name .. (p.kind ~= 'zone' and ', ' .. (W.zone_name(p.zone_id) or '?') or '') .. '. /way go stops it.') end
+    end
+    changed()
+end
+
 -- to the top of the tracker (the arrow follows the first one when you picked none)
 function W.pin_first(key)
     local i = W.pinned(key)
@@ -127,6 +179,7 @@ end
 
 -- the quest the arrow follows (nil: stop)
 function W.guide(key)
+    go.stop(W.cfg)
     hunts.stop(W.cfg)
     if key then
         W.cfg.guide_key, W.cfg.guide_on, W.cfg.run_on = key, true, false
@@ -138,6 +191,7 @@ end
 
 -- a notorious monster's place, before any quest (nil: stop, and back to the quests)
 function W.hunt(name)
+    go.stop(W.cfg)
     if name then hunts.follow(W.cfg, name) else hunts.stop(W.cfg) end
     changed()
 end
@@ -241,12 +295,14 @@ local function current_list()
     end
     local list = db.list(f, W.ctx.level)
     local out = {}
+    local only = W.cfg.filter == 'hidden'
     for _, e in ipairs(list) do
         local s = db.status(e, W.ctx.level)
         local area = db.area(e.kind, e.area)
         local in_era = (area == nil) or area.era or W.cfg.all_eras
-        if in_era and (W.cfg.filter == 'all' or W.cfg.filter == s)
-                and (tab ~= 'overview' or f.text ~= '' or s == db.ACTIVE or W.pinned(e.key)) then
+        local hid = W.cfg.hidden[e.key] == true                 -- (a search still finds it)
+        if in_era and (only and hid or not only and (not hid or f.text ~= '') and (W.cfg.filter == 'all' or W.cfg.filter == s))
+                and (only or tab ~= 'overview' or f.text ~= '' or s == db.ACTIVE or W.pinned(e.key)) then
             out[#out + 1] = { e = e, s = s, n = #out }
         end
     end
@@ -441,6 +497,11 @@ local function scopes(dl)
 end
 
 local function filters(dl)
+    local FILTERS = FILTERS
+    if next(W.cfg.hidden) == nil then                          -- (nothing hidden: no pill for it)
+        FILTERS = { unpack(FILTERS, 1, #FILTERS - 1) }
+        if W.cfg.filter == 'hidden' then W.cfg.filter = 'all'; changed() end
+    end
     local x, y = imgui.GetCursorScreenPos()
     local cx = x
     local ps = S.font('small')
@@ -459,7 +520,7 @@ local function filters(dl)
         end
         local on = W.cfg.filter == f.key
         local hot = imgui.IsItemHovered()
-        local c = (f.key == 'all') and S.C.accent or S.C[f.key]
+        local c = (f.key == 'all') and S.C.accent or S.C[f.key] or S.C.dim
         dl:AddRectFilled({ cx, y }, { cx + w, y + 22 }, S.col(c, on and 0.30 or (hot and 0.14 or 0.05)), 11)
         if on then
             dl:AddRect({ cx, y }, { cx + w, y + 22 }, S.col(c, 0.9), 11, 0, 1)
@@ -831,9 +892,13 @@ local OPTIONS = {
     { 'On screen' },
     { 'tracker_on', 'Tracker', 'Your pinned quests and missions, with the step you are on.' },
     { 'tracker_small', 'Tracker: names only', 'Folds the steps away. The small arrow on the tracker does the same.', off = true },
+    { 'tracker_fight', 'Tracker: names only in a fight', 'The steps fold away while you fight and come back after.' },
+    { 'pin_new', 'Pin new quests', 'A quest you accept goes on the tracker by itself, while there is room.' },
     { 'unpin_done', 'Unpin what is finished', 'A finished mission makes room for the next one.' },
     { 'alerts_on', 'Alerts', 'A card when a quest is in progress in this zone, or one you can take is near.' },
     { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
+    { 'alert_level', 'New level card', 'The quests your new level opens, the ones for a job first. Needs Alerts on.' },
+    { 'alert_take', 'Mog House card', 'What your pinned quests need that is still in storage. Needs Alerts on.' },
     { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts and the STATS tab.' },
     { 'hide_scenes', 'Hide during cutscenes', 'Everything of Wayfarer. It also hides while you talk to an NPC.', off = true },
     { 'wallet_on', 'CURRENCY and STATS tabs', 'Only for servers that have the !wallet and !lifestats commands. Most do not.', off = true },

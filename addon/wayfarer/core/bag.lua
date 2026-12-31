@@ -127,6 +127,8 @@ local function count(inv, list)
     return out, seen
 end
 
+B.MEASURE = MEASURE
+
 -- each frame: a slice of the names, then a look in the bags every two seconds
 function B.update(force)
     if words ~= nil and not B.ready then

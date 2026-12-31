@@ -11,6 +11,32 @@ local S = require('core.style')
 local db = require('core.db')
 local menu = require('ui.menu')
 
+-- point at a name: the step you are on and the next few
+local function peek(win, e, s)
+    local i = db.current_step(e, win.cfg.ticks)
+    local bg = S.C.bg
+    imgui.PushStyleColor(ImGuiCol_PopupBg, { bg[1], bg[2], bg[3], 0.97 })
+    imgui.BeginTooltip()
+    imgui.PushTextWrapPos(400)
+    local function line(c, t) imgui.PushStyleColor(ImGuiCol_Text, c); imgui.TextUnformatted(t); imgui.PopStyleColor(1) end
+    line(S.C.text, e.name)
+    local ticks, n = win.ticks(e.key), 0
+    for k = i or 1, s ~= 'done' and #(e.steps or {}) or 0 do
+        if not ticks[k] then
+            n = n + 1
+            if n > 4 then line(S.C.faint, string.format('... %d steps in all', #e.steps)) break end
+            local t = e.steps[k]
+            if k ~= i and #t > 130 then t = t:sub(1, 125):gsub('%s+%S*$', '') .. ' ...' end
+            line(k == i and S.C.accent or S.C.dim, k .. '.  ' .. t)
+        end
+    end
+    if s ~= 'done' and (e.reward or '') ~= '' then line(S.C.gold, 'Reward: ' .. e.reward) end
+    line(S.C.faint, 'Click: open.  Drag: move.  Right-click: more.')
+    imgui.PopTextWrapPos()
+    imgui.EndTooltip()
+    imgui.PopStyleColor(1)
+end
+
 local T = { drag = nil }                                      -- drag: { key, y = where the mouse went down, on = moved far enough }
 
 -- the camp page: "Camp  Valkurm Dunes  Lv.15-19", then a bar per group of monsters
@@ -85,6 +111,7 @@ function T.draw(win)
     if not cfg.tracker_on or (#cfg.pins == 0 and cfg.camp == nil) then
         return
     end
+    local small = cfg.tracker_small or (cfg.tracker_fight ~= false and win.ctx.fight == true)
     local w = (cfg.tracker_w or 320) + (S.inset or 0) * 2
     S.place('tracker', cfg.tracker_x or 100000, cfg.tracker_y or 120, w, 90)       -- (no place yet: the right edge)
     imgui.SetNextWindowSize({ w, 0 }, ImGuiCond_Always)
@@ -161,7 +188,7 @@ function T.draw(win)
                     menu.show(key)
                 end
                 if imgui.IsItemHovered() and not held then
-                    imgui.SetTooltip('Click: open in Wayfarer.  Drag: move it up or down.  Right-click: more.')
+                    peek(win, e, s)
                 end
                 if s ~= 'done' then                            -- the arrow's button: guide me to this one
                     local after_x, after_y = imgui.GetCursorScreenPos()
@@ -183,7 +210,7 @@ function T.draw(win)
                 end
                 local i, step = db.current_step(e, cfg.ticks)
                 local sp = S.font('small')
-                if cfg.tracker_small then                      -- (names only)
+                if small then                                  -- (names only)
                 elseif s == 'done' then
                     imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.done)
@@ -220,14 +247,14 @@ function T.draw(win)
                     imgui.TextUnformatted(nxt and S.fit('Leads to: ' .. nxt.name, w - 50 - ins) or (e.steps and #e.steps > 0) and 'Every step ticked' or (e.zone and e.zone ~= '') and (e.npc and (e.npc .. ', ' .. e.zone) or e.zone) or 'No steps listed')
                     imgui.PopStyleColor(1)
                 end
-                if cfg.notes[key] and s ~= 'done' and not cfg.tracker_small then
+                if cfg.notes[key] and s ~= 'done' and not small then
                     imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.gold)
                     imgui.TextUnformatted(S.fit('Note: ' .. (cfg.notes[key]:gsub('%s+', ' ')), w - 50 - ins))
                     imgui.PopStyleColor(1)
                 end
                 S.unfont(sp)
-                imgui.Dummy({ 1, cfg.tracker_small and 1 or 6 })
+                imgui.Dummy({ 1, small and 1 or 6 })
             end
         end
         if remove then

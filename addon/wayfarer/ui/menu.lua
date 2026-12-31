@@ -1,6 +1,7 @@
 --[[
 Wayfarer - ui/menu.lua
-Right-click a quest or mission, in the lists or the tracker: pin it, be guided to it, open it, write a note, or move it to the top.
+Right-click a quest or mission, in the lists or the tracker: pin it, be guided to it, open it, write a note, hide it, or move it to the top.
+M.choose shows any other list the same way (/way go, /way where).
 ]]
 
 local imgui = require('imgui')
@@ -24,7 +25,15 @@ function M.rows(win, key)
     if at and at > 1 then
         rows[#rows + 1] = { 'Move to the top', function() win.pin_first(key) end }
     end
+    local hid = cfg.hidden[key]
+    rows[#rows + 1] = { hid and 'Show it again' or 'Hide it', function() win.hide(key, not hid) end }
     return rows
+end
+
+-- a list of its own: rows = { { text, what a click does (nil: nothing), small words under it }, ... }
+function M.choose(title, rows)
+    M.show(nil)
+    M.on.title, M.on.rows = title, rows
 end
 
 function M.show(key)
@@ -37,14 +46,15 @@ function M.close() M.on = nil end
 
 function M.draw(win)
     local o = M.on
-    local e = o and db.by_key[o.key]
-    if e == nil then
+    local e = o and o.key and db.by_key[o.key]
+    if o == nil or (e == nil and o.rows == nil) then
         M.on = nil
         return
     end
-    local rows, d = M.rows(win, o.key), imgui.GetIO().DisplaySize
+    local rows, d = o.rows or M.rows(win, o.key), imgui.GetIO().DisplaySize
+    local rh = o.rows and 40 or 26
     local ins = S.inset or 0
-    local w, h = 220 + ins * 2, 44 + #rows * 26 + ins * 2
+    local w, h = (o.rows and 380 or 220) + ins * 2, 44 + #rows * rh + ins * 2
     local x = math.max(0, math.min(o.x + 4, (d.x or 1920) - w))
     local y = math.max(0, math.min(o.y + 4, (d.y or 1080) - h))
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always)
@@ -60,15 +70,21 @@ function M.draw(win)
         local dl = imgui.GetWindowDrawList()
         for _ = 1, 3 do S.glass(dl, x, y, x + w, y + h, 8) end   -- (nothing under it shines through)
         local ps = S.font('small')
-        dl:AddText({ x + 14 + ins, y + 11 + ins }, S.col(S.C.accent), S.fit(e.name, w - 28 - ins * 2))
+        dl:AddText({ x + 14 + ins, y + 11 + ins }, S.col(S.C.accent), S.fit(o.title or e.name, w - 28 - ins * 2))
         S.unfont(ps)
         for i, r in ipairs(rows) do
-            local ry = y + 34 + ins + (i - 1) * 26
+            local ry = y + 34 + ins + (i - 1) * rh
             imgui.SetCursorScreenPos({ x + 6 + ins, ry })
-            if imgui.InvisibleButton('##way_menu_' .. i, { w - 12 - ins * 2, 25 }) then pick = r end
+            if imgui.InvisibleButton('##way_menu_' .. i, { w - 12 - ins * 2, rh - 1 }) and r[2] then pick = r end
             local hot = imgui.IsItemHovered()
-            if hot then dl:AddRectFilled({ x + 6 + ins, ry }, { x + w - 6 - ins, ry + 25 }, S.col(S.C.row_sel), 5) end
-            dl:AddText({ x + 14 + ins, ry + 4 }, S.col(S.C.text), r[1])
+            if hot and r[2] then dl:AddRectFilled({ x + 6 + ins, ry }, { x + w - 6 - ins, ry + rh - 1 }, S.col(S.C.row_sel), 5) end
+            dl:AddText({ x + 14 + ins, ry + 4 }, S.col(S.C.text), S.fit(r[1], w - 28 - ins * 2 - (o.rows and r[2] and 60 or 0)))
+            if r[3] then
+                local p3 = S.font('small')
+                dl:AddText({ x + 14 + ins, ry + 22 }, S.col(S.C.dim), S.fit(r[3], w - 28 - ins * 2))
+                if hot and r[2] then dl:AddText({ x + w - 62 - ins, ry + 6 }, S.col(S.C.accent), 'Guide') end
+                S.unfont(p3)
+            end
         end
         local mx, my = imgui.GetMousePos()                     -- (not IsWindowHovered: false while a button is held, so the press closed the menu before its click)
         over = mx ~= nil and mx >= x and mx < x + w and my >= y and my < y + h

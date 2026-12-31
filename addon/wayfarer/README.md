@@ -7,12 +7,15 @@ A quest and mission journal: what you've done, what you're on, what you can take
 - **Guide me**: an arrow to the next NPC or zone, a marker over them, and a line on the ground to follow, across zones too. It uses boats, airships, Home Points, Survival Guides and Teleport spells when they're quicker and you have them.
 - **What next?** The overview suggests quests you can take now, with the reasons: near you, your level, opens a job, you already have the items.
 - **Steps tick themselves** when you talk to the NPC, reach the zone, have the items or defeat the monsters a step names. The tracker counts along ("Honey 2/5").
+- **Where do I get this?** Click an item on the shopping list: who sells it, what drops it, where it's gathered or crafted. A click leads you there.
+- **Go to anyone**: `/way go` and a name leads you to any NPC, zone or monster, no quest needed.
 - **Run**: puts the stops of all your pinned quests in one short trip and lists the items to bring. Follow it with the arrow.
 - **Unlocks**: jobs, level limits, travel, bags, avatars and artifact armor, and what's left for each. Kept per character.
 - **Progress**: how far you are with each city and expansion, your fame, and what you finished lately.
 - **Currency and Stats**: your coins, marks and points, and your character in numbers with milestone cards. These two tabs need extra files on the server that aren't released yet (see Known limits).
 - **Notes**: write your own on any quest. Search finds them too, and can look only in rewards or needed items.
-- **Alerts** when a quest you can take is near, or one in progress belongs to this zone.
+- **Alerts** when a quest you can take is near, one in progress belongs to this zone, a new level opens quests, or something in your Mog House storage is needed.
+- **Don't sell these**: the items you carry that an unfinished quest still asks for, on the RUN tab.
 
 ## What it needs
 
@@ -23,7 +26,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.11.1.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.12.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -34,9 +37,10 @@ To load it every time, close the launcher, open `config.json` in the XI Forever 
 
 - Pick a quest and press **Guide me**: an arrow shows the way.
 - Right-click a quest, in the lists or the tracker, to pin it, be guided to it or move it to the top. The tracker holds up to 8.
-- Drag a name in the tracker up or down to change the order.
+- A quest you accept is pinned by itself. Point at a name in the tracker to see its next steps, and drag it up or down to change the order.
+- Never going to do a quest? Right-click it and pick **Hide it**. The Hidden filter brings it back.
 - Little time? **Plan a quick trip** on the RUN tab finds a few short quests near you that fit in 15, 30 or 60 minutes. Your own pins are put aside and come back afterwards. The time is a guess.
-- After a piece of gear from a notorious monster? The HUNTS tab lists the ones you call with an item with everything they drop and the chance of it, and **Guide me** leads you to the spot.
+- After a piece of gear from a notorious monster? The HUNTS tab lists the ones you call with an item with everything they drop and the chance of it, and **Guide me** leads you to the spot. Click a drop to star it: its monster goes on top, and a card tells you when you carry everything it takes.
 - **Note** on a quest opens your own notes for it. They show in the tracker too.
 - The small arrow on the tracker folds the steps away. Its width, and the key that opens the window, are at the top of the SETTINGS tab.
 - What you finish leaves the tracker by itself, and a finished mission makes room for the next one.
@@ -56,6 +60,9 @@ Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 | `/way reward <words>` | search the rewards only |
 | `/way quick <minutes>` | a trip of short quests near you (15 without a number); again to end it |
 | `/way hunt <words>` | find a notorious monster you call with an item, by its name, anything it drops or its zone |
+| `/way where <item>` | who sells an item, what drops it, where it's found |
+| `/way go <name>` | the arrow to anyone, any zone or any monster; `/way go` alone stops |
+| `/way keep` | what you carry that a quest still wants |
 | `/way run` | plan your pinned quests as one trip and follow it; again to stop |
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
 | `/way guide mark`, `/way guide line` | the marker, the line on the ground |
@@ -75,6 +82,7 @@ Most of these are on the SETTINGS tab as well.
 - Door puzzles and lifts aren't on the walking map. There the arrow points straight at the exit and there's no line.
 - A step's items and monsters are read from the walkthrough's words. When a step is unclear it isn't ticked for you, and you can always tick or untick it yourself.
 - Travel times in a run are estimates.
+- Where items come from is read from the standard server's files (XI Forever 0.5.10). A server with its own shops or drops can differ, and items only a quest, chest or event gives aren't listed.
 - With Mistglass 0.9.3 or older, Wayfarer's tracker and arrow stay on screen while Mistglass's equipment screen is open.
 - Quest data was made from XI Forever 0.5.7. A later update may add quests it doesn't know.
 

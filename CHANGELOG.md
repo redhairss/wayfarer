@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.0
+
+- New: "Where do I get this?" Click an item on the shopping list, or type `/way where rabbit hide`: who sells it, what drops it and how often, where it is gathered or fished, who crafts it. Click a line and the arrow leads you there.
+- New: `/way go NAME` leads you to anyone, any zone or any monster's area, with or without a quest. It ends by itself when you are there.
+- New: a quest you accept goes on the tracker by itself. While you fight, the tracker shows only the names. Point at a name to see the next steps.
+- New: cards for the right moment: what to take from your Mog House for your pinned quests, and the quests a new level opens (the ones for a job first).
+- New: on the RUN tab (or `/way keep`), "Don't sell these": what you carry that an unfinished quest still asks for.
+- New: right-click a quest and pick Hide it. It leaves the lists, suggestions and cards. The Hidden filter brings it back.
+- New: on the HUNTS tab, click a drop to star it. Its monster goes on top, and a card tells you when you carry everything it takes. Monsters you beat get a check mark and a count, from now on.
+- Each of these that shows something by itself has a switch on the SETTINGS tab, or needs a star or a right-click from you first.
+
 ## 1.11.1
 - Fixed: the choices in the right-click menu (Unpin, Guide me, Open it and the rest) closed the menu without doing anything
 

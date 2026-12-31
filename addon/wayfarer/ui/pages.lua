@@ -17,6 +17,9 @@ local stats = require('core.stats')
 local miles = require('core.miles')
 local hunts = require('core.hunts')
 local gear = require('core.gear')
+local sources = require('core.sources')
+local keep = require('core.keep')
+local news = require('core.news')
 
 local P = {}
 
@@ -46,6 +49,16 @@ local function fit(s, w, font)
     local r = S.fit(s, w)
     S.unfont(p)
     return r
+end
+
+-- a star, for the drops you want
+local function star(dl, x, y, r, c)
+    local p = {}
+    for i = 0, 9 do
+        local a, d = -math.pi / 2 + i * math.pi / 5, i % 2 == 0 and r or r * 0.45
+        p[i] = { x + math.cos(a) * d, y + math.sin(a) * d }
+    end
+    for i = 0, 9 do dl:AddTriangleFilled({ x, y }, p[i], p[(i + 1) % 10], c) end
 end
 
 -----------------------------------
@@ -88,6 +101,44 @@ function P.shopping(win)
     table.sort(out, function(a, b) if a.full ~= b.full then return b.full end return a.name < b.name end)
     shop.sig, shop.list = sig, out
     return out
+end
+
+-- the card at the mouse: the first ways to get it
+local function source_card(win, id, head, foot)
+    local bg = S.C.bg
+    imgui.PushStyleColor(ImGuiCol_PopupBg, { bg[1], bg[2], bg[3], 0.97 })
+    imgui.BeginTooltip()
+    imgui.PushTextWrapPos(360)
+    text(S.C.text, head)
+    small(S.C.dim, foot)
+    local l = id and sources.of(id, win.ctx.zone_id, win.zone_name) or {}
+    for i = 1, math.min(4, #l) do small(S.C.accent, l[i].text .. '  -  ' .. l[i].sub) end
+    small(S.C.faint, #l > 0 and (#l > 4 and 'Click: all ' .. #l .. ' places, and Guide me' or 'Click: Guide me') or 'No shop or monster that I know gives it')
+    imgui.PopTextWrapPos()
+    imgui.EndTooltip()
+    imgui.PopStyleColor(1)
+end
+
+-- under the shopping list: what you carry that a quest still wants
+local function keep_list(win, dl)
+    imgui.Dummy({ 1, 12 })
+    title("Don't sell these")
+    local list = keep.list
+    if #list == 0 then
+        wrapped(S.C.dim, 'Nothing you carry is asked for by a quest you have left to do.')
+        return
+    end
+    wrapped(S.C.faint, 'You carry them, and a quest you have not finished asks for them.')
+    for i, r in ipairs(list) do
+        local rx, ry, rw, hit, hot = row(dl, '##way_keep_' .. i, 40)
+        put(dl, rx + 6, ry + 4, S.C.text, fit(r.name, rw - 60))
+        put(dl, rx + rw - 40, ry + 6, S.C.dim, 'x' .. r.have, 'small')
+        local names = {}
+        for k, q in ipairs(r.quests) do names[k] = q.name end
+        put(dl, rx + 6, ry + 22, S.C.faint, fit(table.concat(names, ', '), rw - 14, 'small'), 'small')
+        if hot then imgui.SetTooltip(r.name .. '\nFor: ' .. table.concat(names, '\n     ', 1, math.min(8, #names)) .. (#names > 8 and '\n     and ' .. #names - 8 .. ' more' or '') .. '\nClick: open the first quest') end
+        if hit then win.search[1] = ''; win.select(r.quests[1].key) end
+    end
 end
 
 -----------------------------------
@@ -160,6 +211,9 @@ function P.run(win, w, h)
         imgui.Dummy({ 1, 34 })
         text(S.C.text, 'Pin the quests you want to do together, then plan them as one trip.')
         wrapped(S.C.dim, 'Right-click a quest in the QUESTS tab and pick Pin to tracker (up to 8). This page then puts all their stops in a short order and lists the items they need.')
+        S.child('##way_run_keep', { math.floor(w * 0.6), h - 110 })
+        keep_list(win, imgui.GetWindowDrawList())
+        imgui.EndChild()
         return
     end
     local cur = plan.current(cfg, ctx.level)
@@ -237,7 +291,7 @@ function P.run(win, w, h)
         wrapped(S.C.dim, db.journal_found and 'Your pinned quests need no items that I can read from their steps.' or 'This list comes from the walkthroughs: install the Journal add-on to see it.')
     end
     for i, r in ipairs(list) do
-        local rx, ry, rw, _, hot = row(d2, '##way_shop_' .. i, 40)
+        local rx, ry, rw, hit, hot = row(d2, '##way_shop_' .. i, 40)
         local c = r.full and S.C.done or S.C.dim
         d2:AddRect({ rx + 4, ry + 5 }, { rx + 20, ry + 21 }, S.col(c), 4, 0, 1.5)
         if r.full then
@@ -248,8 +302,14 @@ function P.run(win, w, h)
         put(d2, rx + rw - 52, ry + 6, c, string.format('%d/%d', math.min(r.have, 999), r.n), 'small')
         local sub = (not r.full and r.stored > 0) and string.format('%d more in storage  -  %s', r.stored, table.concat(r.quests, ', ')) or table.concat(r.quests, ', ')
         put(d2, rx + 28, ry + 22, (not r.full and r.stored > 0) and S.C.active or S.C.faint, fit(sub, rw - 36, 'small'), 'small')
-        if hot then imgui.SetTooltip(r.name .. '\nFor: ' .. table.concat(r.quests, ', ')) end
+        if hot or hit then
+            local pick = r.g[1]                                -- (one of several will do: the first we know a source of)
+            for _, it in ipairs(r.g) do if sources.knows(win.item_id(it.plain) or 0) then pick = it break end end
+            local id = win.item_id(pick.plain)
+            if hit and id then win.where(id, pick.name) elseif hot then source_card(win, id, r.name, 'For: ' .. table.concat(r.quests, ', ')) end
+        end
     end
+    keep_list(win, d2)
     imgui.EndChild()
 end
 
@@ -471,17 +531,37 @@ function P.hunts(win, w, h)
     local x, y = imgui.GetCursorScreenPos()
     local lw = math.floor(w * 0.46)
     local groups = hunts.rows(win.search[1], cfg.all_eras, zone_of)
+    if win.search[1] == '' and next(cfg.wanted) then           -- the ones with a drop you starred, on top
+        local mine = { title = 'What you want', list = {} }
+        for _, g in ipairs(groups) do for _, m in ipairs(g.list) do if #news.wanted(cfg, m) > 0 then mine.list[#mine.list + 1] = m end end end
+        if #mine.list > 0 then
+            local all = { mine }
+            for _, g in ipairs(groups) do all[#all + 1] = g end
+            groups = all
+        end
+    end
     S.child('##way_hunt_list', { lw, h })
     local dl = imgui.GetWindowDrawList()
     if #groups == 0 then wrapped(S.C.dim, 'No monster, gear or zone with those words. The x empties the search.') end
-    for _, g in ipairs(groups) do
+    for gi, g in ipairs(groups) do
         title(g.title)
         for _, m in ipairs(g.list) do
-            local rx, ry, rw, clicked = row(dl, '##way_hunt_' .. m.name, 42, cfg.hunt_sel == m.name)
+            local rx, ry, rw, clicked = row(dl, '##way_hunt_' .. (gi == 1 and g.title == 'What you want' and 'mine_' or '') .. m.name, 42, cfg.hunt_sel == m.name)
             local ready, on = hunts.ready(m), cfg.hunt == m.name
             local tag = on and 'Guiding' or ready and 'You have it' or ''
-            put(dl, rx + 10, ry + 3, S.C.text, fit(m.name, rw - 120))
-            put(dl, rx + 10, ry + 23, S.C.dim, fit(m.gear, rw - 24, 'small'), 'small')
+            local n, lacks = tonumber(cfg.beaten[m.name]) or 0, next(cfg.wanted) and news.wanted(cfg, m) or {}
+            local name = fit(m.name, rw - 150)
+            put(dl, rx + 10, ry + 3, S.C.text, name)
+            if n > 0 then                                      -- beaten: a check mark, and how often
+                local p = S.font('body')
+                local nx = rx + 18 + imgui.CalcTextSize(name)
+                S.unfont(p)
+                dl:AddLine({ nx, ry + 12 }, { nx + 4, ry + 16 }, S.col(S.C.done), 2)
+                dl:AddLine({ nx + 4, ry + 16 }, { nx + 11, ry + 7 }, S.col(S.C.done), 2)
+                if n > 1 then put(dl, nx + 15, ry + 5, S.C.done, 'x' .. n, 'small') end
+            end
+            if #lacks > 0 then star(dl, rx + 16, ry + 31, 6, S.col(S.C.gold)) end
+            put(dl, rx + (#lacks > 0 and 27 or 10), ry + 23, #lacks > 0 and S.C.gold or S.C.dim, fit(#lacks > 0 and table.concat(lacks, ', ') or m.gear, rw - 40, 'small'), 'small')
             if tag ~= '' then
                 local p = S.font('small')
                 local tw = imgui.CalcTextSize(tag)
@@ -507,12 +587,20 @@ function P.hunts(win, w, h)
         text(S.C.text, m.name)
         S.unfont(p)
         small(S.C.dim, m.group .. '  -  ' .. (zone_of(m.zone_id) or '?'))
+        local won = tonumber(cfg.beaten[m.name]) or 0
+        if won > 0 then small(S.C.done, won == 1 and 'You beat it once' or 'You beat it ' .. won .. ' times') end
         imgui.Dummy({ 1, 6 })
         title('Trade it')
         for _, i in ipairs(m.items) do
             local n, kept = bag.have_id(i[2])
             text(n >= i[3] and S.C.done or S.C.text, string.format('%s  %d/%d', i[1], math.min(n, i[3]), i[3]))
             if imgui.IsItemHovered() then item_card(i[2], i[1]) end
+            if n < i[3] and sources.knows(i[2]) then
+                local wx, wy = imgui.GetCursorScreenPos()
+                if S.button('##way_hunt_src_' .. i[2], 'Where do I get this?', wx, wy, S.C.accent2) then win.where(i[2], i[1]) end
+                imgui.SetCursorScreenPos({ wx, wy + 32 })
+                imgui.Dummy({ 1, 2 })
+            end
             if n < i[3] and kept > 0 then small(S.C.gold, kept .. ' in storage') end
         end
         small(S.C.faint, 'Servers with the Dungeons mod: the Dungeon Guide sells it for coins.')
@@ -543,14 +631,20 @@ function P.hunts(win, w, h)
                     local fp = S.font('small')
                     local tw = imgui.CalcTextSize(chance)
                     S.unfont(fp)
-                    put(sdl, dx, dy, have and S.C.done or pass == 1 and S.C.text or S.C.dim, fit(hunts.drop_name(d) .. (d[4] > 1 and ' (up to ' .. d[4] .. ')' or '') .. (have and '  - you have it' or ''), dw - tw - 24))
+                    local want = cfg.wanted['i' .. d[2]] == true
+                    star(sdl, dx + 6, dy + 9, 6, S.col(want and S.C.gold or S.C.faint, want and 1 or 0.35))
+                    put(sdl, dx + 18, dy, have and S.C.done or pass == 1 and S.C.text or S.C.dim, fit(hunts.drop_name(d) .. (d[4] > 1 and ' (up to ' .. d[4] .. ')' or '') .. (have and '  - you have it' or ''), dw - 18 - tw - 24))
                     put(sdl, dx + dw - tw - 8, dy + 2, d[3] >= 99.95 and S.C.done or d[3] < 10 and S.C.gold or S.C.dim, chance, 'small')
-                    imgui.InvisibleButton('##way_drop_' .. d[2], { dw, 20 })
+                    if imgui.InvisibleButton('##way_drop_' .. d[2], { dw, 20 }) then
+                        cfg.wanted['i' .. d[2]] = not want or nil
+                        win.changed()
+                    end
                     if imgui.IsItemHovered() then sdl:AddRectFilled({ dx - 4, dy - 1 }, { dx + dw, dy + 20 }, S.col(S.C.row_hot), 4); item_card(d[2], hunts.drop_name(d)) end
                 end
             end
             if head then imgui.Dummy({ 1, 6 }) end
         end
+        wrapped(S.C.faint, 'Click a drop to star it: the monster goes on top of the list, and a card tells you when you carry everything it takes.')
         wrapped(S.C.faint, "The chance to get at least one, at the normal rate. Treasure Hunter and your server's drop rate raise it.")
     end
     imgui.EndChild()

@@ -652,7 +652,7 @@ do
         cfg.pins, cfg.guide_key = { a.key, 'q:sandoria:3' }, a.key; win.finished(a); ok(cfg.pins[1] == b.key and #cfg.pins == 2 and cfg.guide_key == b.key, 'the next mission takes its place'); db.status = real
         db.status = function(x, l) if x == b then return 'locked' end return real(x, l) end; cfg.pins = { a.key }; win.finished(a); ok(#cfg.pins == 0, 'not one you cannot take yet'); db.status = real
     end
-    s0 = #said; cmd('/way help'); ok(#said == s0 + 6 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 7]:find('There is no /way hlep', 1, true), 'a word it does not know')
+    s0 = #said; cmd('/way help'); ok(#said == s0 + 8 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 9]:find('There is no /way hlep', 1, true), 'a word it does not know')
     cfg.pins, cfg.guide_key, cfg.guide_on, cfg.kills, cfg.tab, cfg.selected = {}, '', false, {}, 'overview', ''; frame(); ok(has('Go there') and has('Ctrl+J or /way'), 'the short how-to')
 end
 -- dragging, notes, the quick trip
@@ -735,8 +735,99 @@ if drawf then
     elseif SCENE == 'menu' or SCENE == 'folded' then
         win.select('q:sandoria:2'); cfg.area_quests = 'sandoria'; win.search[1] = ''; frame(); cfg.tracker_small = SCENE == 'folded'
         MOUSE = { 780, 560 }; require('ui.menu').show('q:sandoria:3')
+    elseif SCENE == 'new' then                    -- 1.12.0: WHAT = where | peek | cards | hunts
+        local what, b, al = os.getenv('WHAT'), require('core.bag'), require('ui.alerts'); for _ = 1, 60 do frame(nil, 0.2) end
+        G.bag, G.safe = { { 856, 3 }, { 4370, 2 }, { 1404, 1 }, { 1405, 1 }, { 1406, 1 }, { 1407, 1 } }, { { 768, 4 } }; b.update(true)
+        cfg.pins = { 'q:sandoria:2', 'q:windurst:36', 'q:bastok:10', 'q:jeuno:11', 'q:windurst:20' }; win.search[1] = ''; win.changed()
+        if what == 'where' then cfg.tab = 'run'; for _ = 1, 200 do frame(nil, 0.1) end; MOUSE = { 960, 380 }; win.where(4370, 'Honey'); frame()
+        elseif what == 'peek' then win.open[1] = false; frame(); HOVER = '##way_tr_name_' .. cfg.pins[1]; I.IsItemHovered = function() return LASTID == HOVER end; MOUSE = { 1150, 110 }
+        elseif what == 'cards' then win.open[1] = false; frame(nil, 12); al.card('TAKE THIS WITH YOU', S.C.active, { { text = 'Flint Stone  x4' }, { text = 'Rabbit Hide  x2' } }); al.card('LEVEL 30: 4 NEW QUESTS', S.C.open, { { text = "The Holy Crest  -  opens Dragoon" }, { text = 'I Can Hear a Rainbow  -  opens Summoner' }, { text = 'Tenshodo Showdown' }, { text = 'Unforgiven' } }); al.card('READY TO HUNT', S.C.gold, { { text = 'Kirin  -  Shining Cloth, Damascus Ingot' } }); frame(nil, 1)
+        elseif what == 'hunts' then cfg.tab, cfg.hunt_sel = 'hunts', 'Kirin'; local d = require('core.hunts').by_name; cfg.wanted['i' .. d.Kirin.drops[1][2]] = true; cfg.wanted['i' .. d.Fafnir.drops[1][2]] = true; cfg.beaten = { Fafnir = 3, Genbu = 1, Kirin = 2 }; frame() end
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else local k = os.getenv('PAGE_OF') or 'q:sandoria:2'; win.select(k); cfg.area_quests = k:match(':(%a+):') end
     draw_on = true; frame(); drawf:close()
+end
+if not drawfile then                              -- 1.12.0: pin when accepted, hide, where, go, keep, stars, beaten, the new cards
+    local AL, menu, sources, go, keep, news, hunts, bag, needs = require('ui.alerts'), require('ui.menu'), require('core.sources'), require('core.go'), require('core.keep'), require('core.news'), require('core.hunts'), require('core.bag'), require('core.needs')
+    local cfg, said0 = win.cfg, #said; local ST = 0; local entity = AshitaCore:GetMemoryManager():GetEntity(); local s1, s2 = entity.GetStatusServer, entity.GetStatus
+    entity.GetStatusServer = function() return ST end; entity.GetStatus = function() return ST end
+    G.ents[1] = G.ents[1] or { id = 4242, name = 'Tester', x = G.x, y = G.y }
+    local function wait(n) for _ = 1, n or 30 do frame(nil, 1) end end
+    G.zone, G.x, G.y, G.level, G.bag, G.safe = 230, 0, 0, 75, {}, {}
+    cfg.pins, cfg.ticks, cfg.camp, cfg.alerts_on, cfg.tracker_on, cfg.tracker_small, cfg.guide_on, cfg.hunt, cfg.run_on = {}, {}, nil, true, true, false, true, '', false; win.open[1] = true
+    require('core.quick').stop(win); cfg.pins = {}; win.changed()
+    -- accepted: pinned by itself, unless that is off
+    local A = 'q:sandoria:2'; log(0x50, {}); log(0x90, {}); wait(20); ok(#cfg.pins == 0, 'nothing pinned yet')
+    log(0x50, { 2 }); frame(); frame(); ok(win.pinned(A) == 1, 'accepted: on the tracker'); wait(2); ok(#cfg.pins == 1, 'once')
+    log(0x50, {}); wait(2); cfg.pins, cfg.pin_new = {}, false; log(0x50, { 2 }); wait(2); ok(#cfg.pins == 0, 'switched off: not pinned'); cfg.pin_new = true
+    log(0x50, {}); wait(2); cfg.pins = {}; for i = 10, 17 do cfg.pins[#cfg.pins + 1] = 'q:bastok:' .. i end; log(0x50, { 2 }); wait(1); ok(#cfg.pins == 8 and said[#said]:find('full'), 'a full tracker stays as it is, and says so')
+    cfg.pins = { A }; wait(1)
+    -- folds in a fight
+    local function step_shown() frame(); return ids['##way_tr_tick_1'] == true end
+    if #(db.by_key[A].steps or {}) > 0 then
+        ok(step_shown(), 'the step shows'); ST = 1; frame(); ok(not step_shown(), 'a fight: names only'); ST = 0; frame(); ok(not step_shown(), 'a moment longer'); wait(4); ok(step_shown(), 'back after the fight')
+        cfg.tracker_fight = false; ST = 1; frame(); ok(step_shown(), 'switched off: the steps stay'); ST, cfg.tracker_fight = 0, true; wait(4)
+        -- peek ahead
+        local hov = I.IsItemHovered; I.IsItemHovered = function() return LASTID == '##way_tr_name_' .. A end; local t0 = TIPS; frame(); ok(TIPS == t0 + 1, 'pointing at a name: a card')
+        local many = 0; for i, s in ipairs(db.by_key[A].steps) do if i > 1 and i <= 4 and has(i .. '. ' .. s:sub(1, 9)) then many = many + 1 end end; ok(many >= math.min(3, #db.by_key[A].steps - 1), 'with the next steps: ' .. many); I.IsItemHovered = hov
+    end
+    -- hide
+    cfg.tab, cfg.area_quests, cfg.filter, win.search[1] = 'quests', 'sandoria', 'all', ''; win.changed(); frame(); ok(ids['##way_e_' .. A] and not ids['##way_f_hidden'], 'in the list, no Hidden pill')
+    local hide; for _, r in ipairs(menu.rows(win, A)) do if r[1] == 'Hide it' then hide = r end end; hide[2](); frame()
+    ok(not ids['##way_e_' .. A] and not win.pinned(A) and ids['##way_f_hidden'], 'hidden: out of the list and the tracker')
+    frame('##way_f_hidden'); frame(); ok(ids['##way_e_' .. A], 'the Hidden list has it'); cfg.filter, win.search[1] = 'all', db.by_key[A].name; frame(); ok(ids['##way_e_' .. A], 'a search finds it'); win.search[1] = ''
+    for _, r in ipairs(menu.rows(win, A)) do if r[1] == 'Show it again' then r[2]() break end end; frame(); ok(ids['##way_e_' .. A] and next(cfg.hidden) == nil, 'shown again')
+    cfg.filter = 'hidden'; frame(); ok(cfg.filter == 'all', 'an empty Hidden list goes away')
+    -- where do I get this
+    local honey, hide_id, carp = 4370, 856, 4401
+    ok(sources.find('rabbit hide')[1].id == hide_id and sources.find('honey')[1].id == honey, 'found by name')
+    local w = sources.of(honey, 0, win.zone_name); ok(#w > 3 and w[1].text:find('^Buy from') and w[1].sub:find('200 gil'), 'honey: ' .. tostring(w[1] and w[1].text) .. ', ' .. tostring(w[1] and w[1].sub))
+    local mob, fish; for _, r in ipairs(w) do if r.to and r.to.kind == 'monster' then mob = r end end; for _, r in ipairs(sources.of(carp, 0, win.zone_name)) do if r.text == 'Fishing' then fish = r end end
+    ok(mob and mob.sub:find('%%') or mob and mob.sub:find('always'), 'and what drops it: ' .. tostring(mob and mob.text) .. ', ' .. tostring(mob and mob.sub)); ok(fish, 'moat carp is fished')
+    local n1, bad = 0, 0; for id = 1, 30000 do if sources.knows(id) then n1 = n1 + 1; for _, r in ipairs(sources.of(id, 230, win.zone_name)) do if r.sub == '' or r.sub:find('?', 1, true) or r.text:find('nil') or (r.to and r.to.kind ~= 'zone' and not (r.to.x and r.to.zone_id)) then bad = bad + 1; BAD = BAD or (id .. ' ' .. r.text .. ' ' .. r.sub) end end end end
+    ok(n1 > 6000 and bad == 0, n1 .. ' items read, bad lines: ' .. bad .. ' ' .. tostring(BAD))
+    cmd('/way where rabbit hide'); ok(menu.on and menu.on.title == 'Where to get Rabbit Hide', 'the card: ' .. tostring(menu.on and menu.on.title)); frame(); ok(menu.on and has(menu.on.rows[1][1]:sub(1, 10)), 'drawn')
+    local at; for i, r in ipairs(menu.on.rows) do if r[2] and not at then at = i end end; frame('##way_menu_' .. at); ok(go.on and menu.on == nil, 'a click leads there: ' .. tostring(go.on and go.on.label)); frame(); ok(has('GOING TO'), 'on the arrow'); cmd('/way go'); ok(go.on == nil, 'stopped')
+    cmd('/way where xyzzy'); ok(said[#said]:find('No shop'), 'an unknown item'); cmd('/way where'); ok(said[#said]:find('Type an item'), 'no item'); cmd('/way where hide'); ok(menu.on and menu.on.title == 'Which one?', 'several: a choice'); menu.close()
+    -- go to anyone
+    cfg.guide_on = false; cmd('/way go Southern San'); local g = go.on; if not g and menu.on then menu.on.rows[1][2](); menu.close(); g = go.on end; ok(g and g.kind == 'zone' and g.zone_id == 230, 'a zone: ' .. tostring(g and g.zone)); frame(); ok(go.on == nil and said[#said]:find('You are there'), 'there already: it ends'); ok(cfg.guide_on == false, 'and the arrow is off again, as it was'); cfg.guide_on = true
+    local who; for _, n in ipairs(db.npc_names) do local p = db.npc_pos[db.norm(n)]; if p and #p == 1 and #n > 6 and p[1][1] ~= 230 and p[1][1] < 80 and (function() local l = go.find(n, 230, win.zone_name); return l[1].name == n and (not l[2] or l[2].rank >= 10) end)() then who = { n, p[1][1] } break end end
+    if who then
+        cmd('/way go ' .. who[1]); ok(go.on and go.on.zone_id == who[2], 'a person: ' .. who[1]); frame(); ok(has('GOING TO'), 'the arrow leads'); win.guide(A); ok(go.on == nil, 'Guide me on a quest takes over')
+        cmd('/way go ' .. who[1]); local p = db.npc_pos[db.norm(who[1])][1]; G.zone, G.x, G.y, G.z = p[1], p[2] + 1, p[3], p[4]; wait(2); ok(go.on ~= nil, 'just arrived'); wait(5); ok(go.on == nil, 'there for a while: it ends'); G.zone, G.x, G.y, G.z = 230, 0, 0, 0
+    else ok(false, 'nobody to test with') end
+    cmd('/way go qqqq'); ok(said[#said]:find('I know no one'), 'nobody of that name'); menu.close(); wait(3)
+    -- don't sell
+    cfg.pins = {}; cfg.tab = 'run'; G.bag, G.safe = {}, {}; win.changed(); for _ = 1, 400 do frame(nil, 0.2) end; ok(#keep.list == 0, 'empty bags: nothing to keep')
+    local want; for _, e in ipairs(db.entries) do local a = e.kind == 'quest' and db.area('quest', e.area); if a and a.era and e.id and e.scripted ~= false and db.status(e, 75) == 'open' and not want then for _, r in ipairs(needs.remaining(e, 1)) do local id = win.item_id(r[1].plain); if id then want = { e, r[1], id } break end end end end
+    if want then
+        G.bag = { { want[3], 2 } }; for _ = 1, 60 do frame(nil, 0.2) end; local hit; for i, r in ipairs(keep.list) do if r.name == want[2].name then hit = i end end
+        ok(hit and keep.list[hit].have == 2, 'you carry ' .. want[2].name .. ' for ' .. want[1].name); ok(has("DON'T SELL THESE"), 'listed'); frame('##way_keep_' .. (hit or 1)); ok(cfg.tab == 'quests', 'a click opens a quest')
+        -- the shopping list tells where; the Mog House card says what to take
+        cfg.pins, cfg.tab, G.bag, G.safe = { want[1].key }, 'run', { { 65, 1 } }, { { want[3], 9 } }; win.changed(); wait(5)
+        local row, list = nil, require('ui.pages').shopping(win); for i, r in ipairs(list) do if r.g[1].plain == want[2].plain then row = i end end
+        ok(row and list[row].stored == 9, 'in storage'); frame('##way_shop_' .. row); ok(menu.on and menu.on.title:find('^Where to get'), 'a click on the list: where to get it'); menu.close()
+        local hov = I.IsItemHovered; I.IsItemHovered = function() return LASTID == '##way_shop_' .. row end; local t0 = TIPS; frame(); ok(TIPS > t0, 'and pointing at it'); I.IsItemHovered = hov
+        local function zone_in(flag) handlers.packet_in({ id = 0x0A, data = string.rep('\0', 0x80) .. string.char(flag) .. string.rep('\0', 0x83) }) end
+        wait(12); zone_in(2); wait(6); ok(not has('TAKE THIS WITH YOU'), 'a street: no card'); zone_in(1); frame(nil, 1); ok(not has('TAKE THIS'), 'not at once'); wait(4); ok(has('TAKE THIS WITH YOU'), 'the Mog House: a card'); wait(12); ok(not has('TAKE THIS'), 'once')
+        cfg.alert_take = false; zone_in(1); wait(6); ok(not has('TAKE THIS'), 'switched off'); cfg.alert_take = true; zone_in(2)
+    elseif jmode == 'journal' then ok(false, 'no quest to test the bags with') end
+    -- a new level
+    G.job, G.level = 5, 29; G.bag, G.safe = {}, {}; log(0x50, {}); log(0x90, {}); cfg.levels = {}; wait(12); ok(cfg.levels.j5 == 29 and not has('LEVEL 29'), 'the first look at a job: no card')
+    G.level = 30; frame(nil, 1); frame(nil, 1); ok(has('LEVEL 30: '), 'level 30: a card'); ok(has('opens '), 'with the quests that open a job'); wait(12)
+    G.level = 20; wait(2); G.level = 30; frame(nil, 1); frame(nil, 1); ok(not has('LEVEL 30'), 'level sync over: no card'); G.job = 1; G.level = 75; wait(2); ok(not has('LEVEL 75'), 'another job: no card')
+    cfg.alert_level = false; G.job, G.level = 5, 31; for l = 31, 40 do G.level = l; frame(nil, 1) end; ok(not has('LEVEL 4') and cfg.levels.j5 == 40, 'switched off, still counted'); cfg.alert_level = true; G.job, G.level = 1, 75; wait(12)
+    -- stars and the beaten list
+    local K = hunts.by_name['Fafnir']; local d = K.drops[1]; cfg.tab, cfg.hunt_sel, win.search[1] = 'hunts', 'Fafnir', ''; frame(); frame('##way_drop_' .. d[2]); ok(cfg.wanted['i' .. d[2]], 'a click stars the drop'); frame(); ok(has('WHAT YOU WANT') and ids['##way_hunt_mine_Fafnir'], 'its monster goes on top')
+    wait(3); G.bag = {}; for i, it in ipairs(K.items) do G.bag[i] = { it[2], it[3] } end; wait(4); ok(has('READY TO HUNT'), 'you carry all it takes: a card'); wait(12); ok(not has('READY TO HUNT'), 'once')
+    cfg.tab = 'overview'; G.bag = { { 65, 1 } }; wait(4); for i, it in ipairs(K.items) do G.bag[i] = { it[2], it[3] } end; wait(4); local n = AL.count(); ok(n >= 1, 'again, after they were gone'); for i = 1, 4 do if ids['##way_al_1_' .. i] then frame('##way_al_1_' .. i) break end end; ok(cfg.tab == 'hunts' and cfg.hunt_sel == 'Fafnir', 'a click opens the hunt')
+    G.bag[#G.bag + 1] = { d[2], 1 }; wait(3); ok(#news.wanted(cfg, K) == 0, 'once you have the drop it is no longer wanted'); frame('##way_drop_' .. d[2]); ok(next(cfg.wanted) == nil, 'a second click takes the star away')
+    G.bag = {}; wait(2); G.ents[21] = { id = 6000, name = 'Fafnir', x = 0, y = 0 }
+    local function kill(tid) handlers.packet_in({ id = 0x29, data = '\0\0\0\0' .. le(4242) .. le(tid) .. le(0) .. le(0) .. le(0):sub(1, 2) .. string.char(21, 0) .. string.char(6, 0) .. '\0\0' }) end
+    kill(6000); ok(cfg.beaten.Fafnir == nil, 'another zone: not counted'); G.zone = K.zone_id; frame(); wait(6); kill(6001); wait(6); cfg.autotick = false; kill(6002); cfg.autotick = true; ok(cfg.beaten.Fafnir == 2, 'beaten twice, ticking on or off: ' .. tostring(cfg.beaten.Fafnir)); cfg.hunt_sel = 'Fafnir'; frame(); ok(has('You beat it 2 times'), 'on its page')
+    ids = {}; cfg.hunt_sel = 'Nidhogg'; frame(); if ids['##way_hunt_src_' .. hunts.by_name.Nidhogg.items[1][2]] then frame('##way_hunt_src_' .. hunts.by_name.Nidhogg.items[1][2]); ok(menu.on, 'where to get what it takes'); menu.close() end
+    for i = said0 + 1, #said do local s = said[i]; if s:find(' stopped: ') then ok(false, s) end end
+    entity.GetStatusServer, entity.GetStatus = s1, s2; G.zone, G.ents[21] = 230, nil
+    cfg.tab = 'settings'; frame(); for _, k in ipairs({ 'tracker_fight', 'pin_new', 'alert_level', 'alert_take' }) do local hit; for id in pairs(ids) do if id:find('##way_set_' .. k .. '$') then hit = id end end; frame(hit); ok(cfg[k] == false, 'switch ' .. k); frame(hit); ok(cfg[k] == true, 'and back') end
 end
 if not drawfile then                              -- hidden during cutscenes, when asked for
     local cfg = win.cfg

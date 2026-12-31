@@ -32,6 +32,11 @@ local function push(title, color, items)
     end
 end
 
+-- any other card: items = { { text, key = a quest, tab = a tab, hunt = a monster of the HUNTS tab }, ... }
+function A.card(title, color, items)
+    if A.on then push(title, color, items) end
+end
+
 -- a quest or mission was finished (core/autotick.lua says so)
 function A.finished(win, e)
     if win.cfg.alerts_on and win.cfg.alert_done ~= false then
@@ -51,6 +56,7 @@ end
 
 function A.update(win)
     local cfg, ctx = win.cfg, win.ctx
+    A.on = cfg.alerts_on
     if not cfg.alerts_on or not state.loaded or ctx.zone_id == nil or ctx.zone_name == nil then
         return
     end
@@ -68,7 +74,7 @@ function A.update(win)
         seen['@zone'] = true
         local items = {}
         for _, e in ipairs(db.list({ kind = 'quest', zone = ctx.zone_name }, ctx.level)) do
-            if db.status(e, ctx.level) == db.ACTIVE then
+            if db.status(e, ctx.level) == db.ACTIVE and not cfg.hidden[e.key] then
                 items[#items + 1] = { key = e.key, text = e.name }
                 seen[e.key] = true
             end
@@ -87,7 +93,7 @@ function A.update(win)
             local dx, dy = p.x - ctx.x, p.y - ctx.y
             if dx * dx + dy * dy <= range * range then
                 seen[e.key] = true
-                if e.scripted ~= false and db.status(e, ctx.level) == db.OPEN then
+                if e.scripted ~= false and not cfg.hidden[e.key] and db.status(e, ctx.level) == db.OPEN then
                     items[#items + 1] = { key = e.key, text = e.name .. '  -  ' .. e.npc }
                 end
             end
@@ -159,7 +165,10 @@ function A.draw(win)
                 local ly = y + slide + 30 + (i - 1) * 22
                 imgui.SetCursorScreenPos({ x + 30, ly })
                 if imgui.InvisibleButton('##way_al_' .. n .. '_' .. i, { w - 40, 20 }) then
-                    if it.tab then
+                    if it.hunt then
+                        win.cfg.tab, win.cfg.hunt_sel, win.search[1], win.open[1] = 'hunts', it.hunt, '', true
+                        win.changed()
+                    elseif it.tab then
                         win.cfg.tab, win.search[1], win.open[1] = it.tab, '', true
                         win.changed()
                     else
@@ -170,7 +179,7 @@ function A.draw(win)
                 dl:AddText({ x + 34, ly + 1 }, S.col(hot and S.C.accent or S.C.text, a), S.fit(it.text, w - 54))
             end
             if #c.items > shown then
-                dl:AddText({ x + 34, y + slide + h - 20 - (S.skinned and 14 or 0) }, S.col(S.C.dim, a), string.format(c.items[1].tab and 'and %d more' or 'and %d more (THIS ZONE tab)', #c.items - shown))
+                dl:AddText({ x + 34, y + slide + h - 20 - (S.skinned and 14 or 0) }, S.col(S.C.dim, a), string.format((c.title == 'IN PROGRESS HERE' or c.title == 'QUEST NEARBY') and 'and %d more (THIS ZONE tab)' or 'and %d more', #c.items - shown))
             end
         end
         imgui.End()

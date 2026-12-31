@@ -77,7 +77,7 @@ local function work(win, ctx, minutes, zone_name_of)
             local s = db.status(e, lvl)
             local what = unlocks.of(e)
             local f = s == db.OPEN and fame.check(e) or nil
-            if (s == db.OPEN or s == db.ACTIVE) and (f == nil or f == 'ok') and not (what and lvl < (what.level or 1))
+            if (s == db.OPEN or s == db.ACTIVE) and not win.cfg.hidden[e.key] and (f == nil or f == 'ok') and not (what and lvl < (what.level or 1))
                     and suggest.danger(e, zone_name_of) <= lvl + 2 then
                 local ticks, ready = win.ticks(e.key), true
                 for _, g in ipairs(needs.remaining(e, 1, ticks)) do if not needs.group(g).full then ready = false end end

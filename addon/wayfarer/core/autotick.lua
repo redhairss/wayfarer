@@ -19,6 +19,7 @@ local state = require('core.state')
 local guide = require('core.guide')
 local needs = require('core.needs')
 local bag = require('core.bag')
+local hunts = require('core.hunts')
 
 local T = {}
 
@@ -127,7 +128,8 @@ local function in_group(id)
 end
 
 -- "... defeats ..." (message 6) and "... falls to the ground" (20): by your group, or a monster your group had claimed
-local function killed(win, data, say)
+-- (its name, or nil)
+local function killed(win, data)
     if #data < 0x1A then return end
     local message = (data:byte(0x19) + data:byte(0x1A) * 256) % 32768
     if message ~= 6 and message ~= 20 then return end
@@ -142,7 +144,10 @@ local function killed(win, data, say)
     if dead[target] and now - dead[target] < 5 then return end
     dead[target] = now
     local name = ent:GetName(index)
-    if type(name) ~= 'string' or name == '' then return end
+    return type(name) == 'string' and name ~= '' and name or nil
+end
+
+local function count(win, name, say)
     for _, e in ipairs(T.active(win.ctx.level)) do
         local i, step = db.current_step(e, win.cfg.ticks)
         if step then
@@ -159,12 +164,25 @@ local function killed(win, data, say)
     end
 end
 
+-- a monster of the HUNTS tab fell: counted, ticking or not
+local function beaten(win, name)
+    local h = hunts.by_norm[db.norm(name)]
+    if h and h.zone_id == win.ctx.zone_id then
+        win.cfg.beaten[h.name] = (tonumber(win.cfg.beaten[h.name]) or 0) + 1
+        win.on_change()
+    end
+end
+
 function T.packet(win, id, data, say)
-    if not win.cfg.autotick then
+    if id == 0x029 then
+        local name = killed(win, data)
+        if name == nil then return end
+        beaten(win, name)
+        if win.cfg.autotick then count(win, name, say) end
         return
     end
-    if id == 0x029 then
-        return killed(win, data, say)
+    if not win.cfg.autotick then
+        return
     end
     if (id == 0x032 or id == 0x033 or id == 0x034) and #data >= 8 then
         local name = npc_name(u32(data, 0x04))
@@ -243,6 +261,7 @@ function T.watch(win, say)
                 left[key] = nil
                 win.finished(e)
             end
+            if s == db.ACTIVE and was ~= nil and was ~= db.ACTIVE and e.kind == 'quest' then win.accepted(e) end
             if s == db.ACTIVE and was ~= nil and was ~= db.ACTIVE and e.kind == 'quest' and e.steps and #e.steps > 0 then
                 if was == db.DONE and cfg.ticks[key] then      -- a repeatable quest taken again: from the top
                     cfg.ticks[key] = nil
