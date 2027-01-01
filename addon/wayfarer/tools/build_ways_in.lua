@@ -16,11 +16,13 @@ for _, z in ipairs(zones) do
     local m = into[z] and #into[z] > 1 and N.open(server .. '/navmeshes/' .. R.nav[z] .. '.nav', B[z])
     if m then
         local label, n = {}, 0
+        local flat = m                                         -- (a drop goes one way only: there every piece of ground counts for itself)
+        for _, b in ipairs(B[z] or {}) do if b[7] == 'down' then flat = N.open(server .. '/navmeshes/' .. R.nav[z] .. '.nav') end end
         local function island(key)                             -- the piece of ground a polygon belongs to
             if label[key] then return label[key] end
             n = n + 1; label[key] = n
             local todo = { key }
-            while #todo > 0 do local k = table.remove(todo); for _, l in ipairs(m:links(k)) do if not label[l[1]] then label[l[1]] = n; todo[#todo + 1] = l[1] end end end
+            while #todo > 0 do local k = table.remove(todo); for _, l in ipairs(flat:links(k)) do if not label[l[1]] then label[l[1]] = n; todo[#todo + 1] = l[1] end end end
             return n
         end
         local sets, lists, mine, known = {}, {}, {}, {}
@@ -30,12 +32,13 @@ for _, z in ipairs(zones) do
                 all = all + 1
                 local id = island(key)
                 if known[id] == nil then
-                    local bad, good = {}, 0
+                    local bad, good, steep = {}, 0, {}
                     for _, w in ipairs(into[z]) do
                         local e = w[2]
                         local pts, why = m:path({ x = e[5], y = e[6], h = e[7] }, { x = p[2], y = p[3], h = p[4] }, 12)
-                        if pts then good = good + 1 else bad[#bad + 1] = w[1] end
+                        if pts and pts.climb then steep[#steep + 1] = w[1] elseif pts then good = good + 1 else bad[#bad + 1] = w[1] end
                     end
+                    if good > 0 then for _, k in ipairs(steep) do bad[#bad + 1] = k end else good = #steep end      -- (up a step nobody has proven: only when nothing else leads there)
                     table.sort(bad)
                     known[id] = good > 0 and #bad > 0 and table.concat(bad, ' ') or false
                 end

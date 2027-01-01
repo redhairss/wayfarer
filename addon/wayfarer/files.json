@@ -1,9 +1,10 @@
 {
-"version": "1.14.1",
+"version": "1.14.2",
 "notes": [
-"Fixed: steps now say which area a person is in when another area, or none, was named. In The Road Forks, Yoran-Oran is in Windurst Walls, not in Windurst Waters. About 700 steps of quests and missions were missing this; the areas come from the server's own quest scripts.",
-"Fixed: the arrow goes to the right one when the same person stands in more than one area.",
-"Fixed: map squares written twice, like \"(E-5) at (E-5)\", and steps set in the past that didn't say [S]."
+"Fixed: in Ordelle's Caves the line to the water headstone led up a ledge you can only drop down from. It now takes you to the western entrance and through the right hole in the floor.",
+"Fixed: the same mistake in Quicksand Caves (back up the sandpits), West Ronfaure (Vilatroire) and Bostaunieux Oubliette (Novalmauge).",
+"New: every other step the line climbs was checked against the game's own floor. Where a step can't be proven, the line goes round it if it can, and otherwise the arrow and a chat line say so.",
+"Fixed: the steps of No Strings Attached (Puppetmaster) left out the pile of discarded materials in Arrapago Reef and the wait for the next game day."
 ],
 "files": {
 "LICENSE": [
@@ -12,7 +13,7 @@
 ],
 "README.md": [
 9706,
-"7bb4d1e4d469c101be167cf60d209f017d32552a277d207acacc533c9467754d"
+"98b7cc32565093f0f1e2b8ee3dc03ece3885a25990aff6d773c15e4693581aa6"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -183,12 +184,12 @@
 "ee265c1c9728be9491c7f0d7fcdcb2f97bc35040a6dc1f9815265cee333e155b"
 ],
 "cdata/bridges.lua": [
-13730,
-"c4ba09ddba10d1732aaaa071e7473e54a33fbf90c2809baed6ec2457106bf89b"
+13786,
+"941a33d1f9ec51ff57d15acfb3ffa642bc559d7aeedf36e6a5b41b8c05bdd424"
 ],
 "cdata/fuller.lua": [
-65375,
-"4b66f40d06f17a9e14ab704bbe811f21c312923d65b4ee0da8ee9926fa3030de"
+66186,
+"6818e4583290040a1fe440d09646875601832da94b29ac261a5f11a6d83b601c"
 ],
 "cdata/hunts.lua": [
 29764,
@@ -199,8 +200,8 @@
 "5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
 ],
 "cdata/routes.lua": [
-133512,
-"c61e6b94f667c324bb93235b2a6ad0f155a0e2b61c9841002f762eb09e9f0d41"
+133572,
+"24bffe5c2cd3bd16b30965b04d96eed06590573219fc9acb95ce9b07dfd4fc41"
 ],
 "cdata/server_quests.lua": [
 97225,
@@ -219,8 +220,8 @@
 "67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
 ],
 "cdata/ways_in.lua": [
-27752,
-"9eb61521679882c0f10f10180c91e0c661c47d75fdcd1de3f86ae622e6177993"
+29395,
+"badb8424796ad9f81f77b7377b06afd6e00563011a03d2860f31899396201d0d"
 ],
 "cdata/zone_levels.lua": [
 4844,
@@ -279,8 +280,8 @@
 "7ad29ef1e3808c9b7b37aa7b039be0f1e196effe682fcd24c6c704585969134b"
 ],
 "core/navmesh.lua": [
-16955,
-"f7a24da8ecdd512650e01c28e913c850ba9e1d1846eb6c556af0eedcf8d72062"
+17347,
+"021fcbf5714887209a285969e2f34affcd83e402c3c02c98613610dbcbe39f5a"
 ],
 "core/needs.lua": [
 13929,
@@ -303,8 +304,8 @@
 "f909debdef5c112568eff34897ac1606cab5b51e74f2f19c27de4e87747e3a6c"
 ],
 "core/route.lua": [
-9902,
-"78350ff0b6a9a5af1bfb64afc47f6d7874f184ca168a4236921e95430b2b6357"
+10439,
+"1d4099ac92fbf377bacfc2210cc1118688b242659559195866b62c3a10861290"
 ],
 "core/skin.lua": [
 15955,
@@ -347,8 +348,8 @@
 "e079354a70c8b42628969e611bb198c1e177f752745816c4a190805305561663"
 ],
 "tools/build_bridges.lua": [
-12916,
-"2bb50c3792bd898728191d4331edcd213a01147dc7cd5e7cca06945432e7cc69"
+15041,
+"686a4e7e3a3f179c722971b502f3296e27cbb373cfa67eb501e87acaaad0606e"
 ],
 "tools/build_npcs.py": [
 1766,
@@ -371,12 +372,20 @@
 "bfc0961856ec56a437ad3a73a6776e93616c9ac5f3d9c17a3679be2bd657a0f5"
 ],
 "tools/build_ways_in.lua": [
-3151,
-"90a9838c78d79dc516b280c5c2fb417469c371b9750350a827140aaf1c5a629b"
+3679,
+"faa6e5a8db529fd0978956e6d7abb185803c419de61e8af0df6da8cf139539ca"
 ],
 "tools/build_zone_levels.py": [
 1796,
 "3b4f95f4c014b34acfa816125acd61f79cd0aedf47dfe1c481ab95f5941864b8"
+],
+"tools/check_climbs.lua": [
+2187,
+"1addfcdf5ad93c09d4a2ca9c395a8fcd1aad59d19ee4cc128be76bbd1e974e37"
+],
+"tools/check_steps.py": [
+4747,
+"bb39f94f989cb1e56258c6d720d120c66bb4b842582dd63bcf20cbe4c955dabc"
 ],
 "tools/list_falls.py": [
 2240,
@@ -387,16 +396,16 @@
 "41b74aa4a778db8bd1d75a6bbbd2a774b21120ebc28697290ac4c3f21f11f0ba"
 ],
 "tools/measure_routes.lua": [
-3043,
-"1e22ed7d5249a908af40ff5724ca02787bd1b7dbb8b0699930041d3e922fb0f2"
+3127,
+"4c8b3315eee0508318fa9a2ed36f6f139c4667c793ff62ab2824aedf0e6eac19"
 ],
 "ui/alerts.lua": [
 7660,
 "da16a661a4f2e0d7d9a8d6a893c74a9cd52cfc06fadf96bbba8029525da476dc"
 ],
 "ui/arrow.lua": [
-12141,
-"d34e447e0fa17add14383173067f163a4a8757312d0223e0346223ad24891e7e"
+12715,
+"84031895bd457d4270b936c0e73d30e38d97f59f8a5ed466f35aac23f50feacb"
 ],
 "ui/keys.lua": [
 4724,
@@ -420,7 +429,7 @@
 ],
 "wayfarer.lua": [
 28136,
-"f3fabe61ac1b2489ec68d9cbf1b919aa135de80dcfb95a84b08c989ab2a89ee0"
+"d6516070907688aa5626c1e577262b64ef46c67a78750cba3e3ef5997392486b"
 ]
 }
 }

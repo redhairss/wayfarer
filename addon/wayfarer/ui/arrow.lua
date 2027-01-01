@@ -175,6 +175,13 @@ function A.draw(win, zone_name_of)
             line1 = t.npc
             line2 = guide.dist and string.format('%d yalms%s', math.floor((route.left or guide.dist) + 0.5), t.live and '' or '  (map spot)') or ''
         end
+        if route.climb and not (guide.dist and guide.dist <= 4 and spot == t) then      -- (core/navmesh.lua: up a step nobody has proven)
+            line2 = line2 .. string.format('  -  %.0f-yalm step, unproven', math.max(1, route.climb.up))
+            if A.climb_told ~= t.key and win.say then
+                A.climb_told = t.key
+                win.say(string.format('the line goes up a step of about %.1f yalms that I could not prove you can climb. If you get stuck there, there is another way round that I do not know.', route.climb.up))
+            end
+        end
         dl:AddText({ tx, y + 26 }, S.col(S.C.text), S.fit(line1, w - 84 - ins * 2))
         local ps2 = S.font('small')
         dl:AddText({ tx, y + 46 }, S.col(S.C.dim), S.fit(line2, w - 84 - ins * 2))

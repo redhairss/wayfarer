@@ -970,6 +970,20 @@ if not drawfile then                              -- 1.14.0: places only some wa
         ask({ stones[c[1]] }); stand(c[2], c[3], c[4], c[5]); w = last(); s = {}; for _, e in ipairs(w.steps) do s[#s + 1] = e[1] end
         if c[6] then ok(table.concat(s, ' ') == c[6], stones[c[1]][5] .. ': ' .. table.concat(s, ' ')) end
     end
+    -- Ordelle's Caves (1.14.2): a player was led up a ledge there. From that side: out, in by the western entrance, down the hole, never up
+    local function rise(pts) local worst = 0; for i = 2, #pts do local a, b = pts[i - 1], pts[i]; local flat = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2); if flat < 2 then worst = math.max(worst, a.h - b.h) end end return worst end
+    ask({ stones[3] }); stand(193, -139, 176, 1); w = last(); s = {}; for _, e in ipairs(w.steps) do s[#s + 1] = e[1] end
+    ok(table.concat(s, ' ') == '102 193 102', "Ordelle's Caves, under the ledge: " .. table.concat(s, ' ')); ok(R.exit and math.abs(R.exit.x - 180) < 3 and math.abs(R.exit.y - 600) < 5 and R.climb == nil, 'back to the entrance first')
+    stand(102, -60, 148, 27); ok(R.exit and math.abs(R.exit.x + 276.6) < 15 and math.abs(R.exit.y - 99.6) < 15, 'then to the western one: ' .. tostring(R.exit and R.exit.x) .. ' ' .. tostring(R.exit and R.exit.y))
+    stand(193, -76.8, 660, -1.7); local hole; for _, p in ipairs(R.points or {}) do if math.abs(p.x + 43) < 5 and math.abs(p.y + 74) < 4 then hole = true end end
+    ok(R.exit and math.abs(R.exit.x + 203.5) < 15 and hole and R.climb == nil, 'and through the hole'); ok(R.points and rise(R.points) < 2.1, 'with nothing to climb: ' .. rise(R.points or {}))
+    -- a step nobody has proven is said, a way without one is taken instead
+    do
+        local N2, B2, D2 = require('core.navmesh'), graph.bridges, graph.data()
+        local function open(z) return N2.open(os.getenv('SERVER') .. '/navmeshes/' .. D2.nav[z] .. '.nav', B2[z]) end
+        local q = open(208); ok(q:path({ x = -294.5, y = 415.1, h = 20.6 }, { x = -290.4, y = 417.2, h = 5.7 }, 12) == nil or not q:path({ x = -294.5, y = 415.1, h = 20.6 }, { x = -290.4, y = 417.2, h = 5.7 }, 12).climb, 'no way up a sandpit')
+        ok(q:path({ x = -290.4, y = 417.2, h = 5.7 }, { x = -294.5, y = 415.1, h = 20.6 }, 12), 'but down'); q = open(110); local p2 = q:path({ x = -640, y = -330, h = -27 }, { x = D2.exits[110][6][2], y = D2.exits[110][6][3], h = D2.exits[110][6][4] }, 40); ok(p2 == nil or p2.climb, 'the step is carried along')
+    end
     ask({ stones[5], stones[3] }); ok(go.on.zone_id == 102 or go.on.zone_id == 125, 'the nearest of two'); stand(102, 795.1, -40, 28.2); ask({ stones[5], stones[3] }); ok(go.on.zone_id == 102, 'the nearest from here')
     ask({ { 'x' }, 5, { 1 / 0, 2, 3 } }); ok(go.on.zone_id == 102, 'nonsense is left alone'); LK.hear({ from = 'other', topic = 'stop' }); ok(go.on, 'only Mistglass is heard')
     S0 = require('core.style'); S0.quiet = os.clock() + 1e6; ask({ stones[6] }); stand(123, -239.7, 528.1, -1.6); ok(#last().steps == 3, 'found with its map open, too'); if os.getenv('WAY') then local f = raw(os.getenv('WAY'), 'w'); local function ser(v) if type(v) == 'table' then local o = {}; for k, x in pairs(v) do o[#o + 1] = '[' .. (type(k) == 'number' and k or ('%q'):format(k)) .. ']=' .. ser(x) end return '{' .. table.concat(o, ',') .. '}' end return type(v) == 'string' and ('%q'):format(v) or tostring(v) end; f:write('return ' .. ser(last())); f:close() end

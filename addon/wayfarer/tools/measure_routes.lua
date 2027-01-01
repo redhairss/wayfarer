@@ -16,7 +16,7 @@ for z, list in pairs(R.exits) do
                     if m then p, len, _, cost = m:path({ x = e[5], y = e[6], h = e[7] }, { x = x[2], y = x[3], h = x[4] }, 12) end
                     if m and len == 'the place is off the walking map' then p, len, _, cost = m:path({ x = e[5], y = e[6], h = e[7] }, { x = x[2], y = x[3], h = x[4] }, 40) end      -- (the line itself lies past the edge)
                     if p then
-                        t[j] = math.floor(len + 0.5)
+                        t[j] = math.floor(len + (p.climb and 1000 or 0) + 0.5)      -- (up a step nobody has proven: rather another way)
                         if len > cost * 1.02 + 3 then over = over + 1 end
                     else
                         none = none + 1; t[j] = -1

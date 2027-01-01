@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.2
+
+- Fixed: in Ordelle's Caves the line to the water headstone led up a ledge you can only drop down from. It now takes you to the western entrance and through the right hole in the floor.
+- Fixed: the same mistake in Quicksand Caves (back up the sandpits), West Ronfaure (Vilatroire) and Bostaunieux Oubliette (Novalmauge).
+- New: every other step the line climbs was checked against the game's own floor. Where a step can't be proven, the line goes round it if it can, and otherwise the arrow and a chat line say so.
+- Fixed: the steps of No Strings Attached (Puppetmaster) left out the pile of discarded materials in Arrapago Reef and the wait for the next game day.
+
 ## 1.14.1
 
 - Fixed: steps now say which area a person is in when another area, or none, was named. In The Road Forks, Yoran-Oran is in Windurst Walls, not in Windurst Waters. About 700 steps of quests and missions were missing this; the areas come from the server's own quest scripts.

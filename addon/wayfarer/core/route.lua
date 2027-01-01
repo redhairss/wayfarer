@@ -68,16 +68,22 @@ local function plan(t, here, x, y, h, ctx)
     if graph.aboard(ctx.zone_name) then return nil, 'aboard' end
     local m, no = open_mesh(here)
     local from = { x = x, y = y, h = h }
-    local list
+    local list, last
     if t.zone_id == here then
         if m == nil then return nil, no or 'no walking map' end
         local p, why = m:path(from, { x = t.x, y = t.y, h = t.z or h }, 12, 300)
-        if p then return { points = even(p), hops = 0 } end
-        if t.live or graph.aboard(ctx.zone_name) then return nil, why end
-        no = graph.not_in(t.zone_id, t.x, t.y, t.z)           -- (closed off from here: out, and back in where it does lead there)
-        if no == nil then return nil, why end
+        if p then
+            last = { points = even(p), hops = 0, climb = p.climb }
+            no = p.climb and not t.live and graph.not_in(t.zone_id, t.x, t.y, t.z)
+            if not no then return last end                     -- (up a step nobody has proven, and another way in does without: that one)
+        end
+        if p == nil then
+            if t.live or graph.aboard(ctx.zone_name) then return nil, why end
+            no = graph.not_in(t.zone_id, t.x, t.y, t.z)            -- (closed off from here: out, and back in where it does lead there)
+            if no == nil then return nil, why end
+        end
         local out = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx, no)
-        if #out == 0 then return nil, why end
+        if #out == 0 then return last, why end
         list = out
     else
         list = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx, graph.not_in(t.zone_id, t.x, t.y, t.z))
@@ -89,21 +95,23 @@ local function plan(t, here, x, y, h, ctx)
     for i = 1, math.min(#list, 8) do                           -- the first ones may be in a part of the zone you can't reach
         local c = list[i]
         local e = c.exit
-        if best and c.d >= best.d then break end
+        if best and c.d >= best.rank then break end
         if c.kind == 'spell' then
-            best = { chain = c.chain, d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = 'spell', name = c.name } }
+            best = { chain = c.chain, d = c.d, rank = c.d, hops = c.hops, exit = { zone_id = c.to, kind = 'spell', name = c.name } }
         elseif m then
             local p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 12, 300)
             if len == 'the place is off the walking map' then p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 40, 300) end
             if p then
                 c.d = c.d - far(x, y, e[2], e[3]) + len
-                if best == nil or c.d < best.d then
-                    best = { chain = c.chain, d = c.d, points = even(p), hops = c.hops,
+                local rank = c.d + (p.climb and 4000 or 0)
+                if best == nil or rank < best.rank then
+                    best = { chain = c.chain, d = c.d, rank = rank, climb = p.climb, points = even(p), hops = c.hops,
                              exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
                 end
             end
         end
     end
+    if last and (best == nil or best.climb) then return last end
     if best == nil then                                        -- no line to draw, but the arrow can still point at the best way out
         local c = list[1]
         local e = c.exit
@@ -113,7 +121,7 @@ local function plan(t, here, x, y, h, ctx)
 end
 
 function R.stop()
-    R.chain = nil
+    R.chain, R.climb = nil, nil
     job, job_sig, R.points, R.exit, R.left, R.hops, R.why = nil, nil, nil, nil, nil, 0, ''
     seen = {}
 end
@@ -148,12 +156,12 @@ function R.update(t, ctx)
         if not ok or coroutine.status(job) == 'dead' then
             job, retry_at = nil, now + 1.5
             if ok and res then
-                R.chain, R.version = res.chain, (R.version or 0) + 1
+                R.chain, R.version, R.climb = res.chain, (R.version or 0) + 1, res.climb
                 R.points, R.exit, R.hops, R.why, at, seen = res.points, res.exit, res.hops, '', 1, {}
                 R.left = R.points and R.points[1].left or nil
                 if R.points == nil then retry_at = now + 8 end
             else
-                R.points, R.exit, R.left = nil, nil, nil
+                R.points, R.exit, R.left, R.climb = nil, nil, nil, nil
                 if why or not ok then R.why = tostring(why or res) end
                 retry_at = now + 5
             end

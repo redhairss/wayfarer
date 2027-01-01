@@ -40,7 +40,9 @@ function N.open(path, bridges)
     return m
 end
 
--- each bridge as a link both ways: a narrow doorway where it starts. Up a ledge costs more: there may be another way round
+-- each bridge as a link both ways ("down": only from its first end, nobody climbs back): a narrow doorway where it starts.
+-- Up a ledge costs more: there may be another way round. Up one that nothing proves can be climbed costs the most, and the way
+-- carries it (points.climb)
 function M:bridged()
     local out = {}
     self.over = out
@@ -56,10 +58,10 @@ function M:bridged()
                 if l < 0.01 then dx, dz, l = 1, 0, 1 end
                 local s = (area > 0 and 0.1 or -0.1) / l
                 out[k] = out[k] or {}
-                table.insert(out[k], { to, x + dz * s, h, z - dx * s, x - dz * s, h, z + dx * s, up > 2.5 and 250 or 0 })
+                table.insert(out[k], { to, x + dz * s, h, z - dx * s, x - dz * s, h, z + dx * s, up > 1 and (b[7] == "lift" or b[7] == "step") and 250 or up > 1 and 4000 or 0, up > 1 and b[7] ~= "lift" and b[7] ~= "step" and { x = x, y = -z, up = up } or nil })
             end
             add(k1, k2, x1, h1, z1, x2 - x1, z2 - z1, h2 - h1)
-            add(k2, k1, x2, h2, z2, x1 - x2, z1 - z2, h1 - h2)
+            if b[7] ~= 'down' then add(k2, k1, x2, h2, z2, x1 - x2, z1 - z2, h1 - h2) end
         end
     end
     return out
@@ -327,8 +329,10 @@ function M:search(from, to, reach, slice, skip, only)
     local back, k = {}, g
     while k ~= s do back[#back + 1] = door[k]; k = prev[k] end
     local ports = { { start, start } }
+    local climb
     for i = #back, 1, -1 do
         local L = back[i]
+        climb = climb or L[9]
         ports[#ports + 1] = { { L[2], L[3], L[4] }, { L[5], L[6], L[7] } }
     end
     ports[#ports + 1] = { goal, goal }
@@ -347,6 +351,7 @@ function M:search(from, to, reach, slice, skip, only)
         out[i] = { x = p[1], y = -p[3], h = -p[2] }
         if i > 1 then len = len + sqrt((p[1] - pts[i - 1][1]) ^ 2 + (p[2] - pts[i - 1][2]) ^ 2 + (p[3] - pts[i - 1][3]) ^ 2) end
     end
+    out.climb = climb
     return out, len, seen, cost[g]
 end
 

@@ -491,6 +491,14 @@ q('q:outlands:199', 'Chasing Dreams', {
 -----------------------------------
 local LAMP, SEAL, ACID = { 72, 209.4, 20, 0, 'the dark lamp' }, { 72, 125.5, 20, 0, 'Runic Seal' }, { 61, 271.9, -88, -32, 'Acid-eaten Door' }
 local GATE = { 50, 152.8, 0, -2.2, 'Imperial Whitegate' }
+q('q:toau:7', 'No Strings Attached', {
+    "At level 30 or higher, speak with Shamarhaan in Bastok Markets (F-9).",
+    "Speak with Iruki-Waraki in Aht Urhgan Whitegate (K-9).",
+    "Speak with Ghatsad in Aht Urhgan Whitegate (I-7), inside the Automaton Workshop.",
+    { "Travel to Arrapago Reef and examine the pile of discarded materials to receive the key item Antique Automaton.", at = { 54, 457.1, 60.8, -8.2, 'the pile of discarded materials' } },
+    "Bring it to Ghatsad in Aht Urhgan Whitegate (I-7).",
+    "Wait until the next game day, then speak with Ghatsad in Aht Urhgan Whitegate (I-7) again.",
+    "Return to Iruki-Waraki in Aht Urhgan Whitegate (K-9) to become a Puppetmaster. You receive the Animator and name your automaton. Lost the Animator later? Trade them 10,000 gil for a new one." })
 q('q:toau:22', 'Omens', {
     "As a Blue Mage of level 50 or higher, speak with Waoud in Aht Urhgan Whitegate (J-10), on a new game day after Beginnings. Other jobs can do the rest.",
     "Travel to Navukgo Execution Chamber, in Mount Zhayolm. Examine the Decorative Bronze Gate and win the battlefield Omens. The more of you go in, the more Immortal Flans there are. Trusts are allowed.",
