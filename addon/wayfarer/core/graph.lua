@@ -34,14 +34,16 @@ function G.data()
                 into[n.to] = into[n.to] or {}; table.insert(into[n.to], n)
             end
         end
-        -- an exit the walking map joins to no other entrance of its zone (a lift, a door, a drop): the map is what's missing,
-        -- so it counts as reachable, by a guess at the distance
+        -- a way out of ground nothing leads to, bridges and all (a teleporter does): it counts as reachable, by a guess at the distance
+        local okb, b = pcall(dofile, S.addon_path .. 'cdata' .. SEP .. 'bridges.lua')
+        G.bridges = okb and type(b) == 'table' and b or {}
+        local apart = G.bridges.apart or {}
         for _, n in ipairs(nodes) do
             local reached = n.z >= 1000
             for _, a in ipairs(into[n.z] or {}) do
                 if a.z ~= n.to and a.z < 1000 and a.kind == nil and a.e[8] and (a.e[8][n.i] or -1) >= 0 then reached = true break end
             end
-            n.loose = not reached
+            n.loose = not reached and (not okb or apart[G.id(n)] == true)
         end
     end
     return data
@@ -130,7 +132,7 @@ local stamp = 0
 local function mark_usable(ctx)
     stamp = stamp + 1
     for _, n in ipairs(nodes) do
-        n.d, n.hops, n.done = nil, nil, nil
+        n.d, n.hops, n.done, n.next = nil, nil, nil, nil
         n.ok = usable(n, ctx)
     end
 end
@@ -170,6 +172,7 @@ local function extra(n) return n.kind and (n.e[11] or 0) or 0 end
 local function walk(from, b)                                   -- from where `from` lands you to the way out `b`
     if b.z >= 1000 then return 0 end
     local d = from.e[8] and from.e[8][b.i] or -1
+    if d < 0 and G.guess then d = G.far(from.e[5], from.e[6], b.e[2], b.e[3]) * 1.5 + 3000 end
     if d < 0 and b.loose then d = G.far(from.e[5], from.e[6], b.e[2], b.e[3]) * 1.5 + 300 end
     return d
 end
@@ -177,13 +180,34 @@ local function round_dungeon(zone, goal)                       -- (round a dunge
     return (data.dungeon or {})[zone] and zone ~= goal and 2500 or 0
 end
 
+-- The ways into a zone that don't lead to a place in it, by "from:number" (cdata/ways_in.lua, tools/build_ways_in.lua); nil: nothing is known against any
+local ways
+function G.not_in(zone, x, y, h)
+    if ways == nil then
+        local ok, d = pcall(dofile, S.addon_path .. 'cdata' .. SEP .. 'ways_in.lua')
+        ways = ok and type(d) == 'table' and d or {}
+    end
+    local best, at = 4, nil
+    for _, p in ipairs(x and ways[zone] or {}) do
+        local d = far(p[1], p[2], x, y) + math.abs(p[3] - (h or p[3])) * 0.3
+        if d < best then best, at = d, p end
+    end
+    if at == nil then return nil end
+    local no = {}
+    for k in ways[zone].no[at[4]]:gmatch('%S+') do no[k] = true end
+    return no
+end
+function G.into(zone) G.data(); return into[zone] or {} end
+function G.id(n) return n.z .. ':' .. n.i end
+
 -- { [node] = { d, hops } } to a place: only what's needed, as a list per zone
-function G.back(zone, x, y, ctx)
+-- `no`: the ways in that don't lead there (not_in). Then the way may also leave the zone itself and come back in elsewhere
+function G.back(zone, x, y, ctx, no)
     G.data()
     mark_usable(ctx)
     local h = {}
     for _, n in ipairs(into[zone] or {}) do
-        if n.ok then
+        if n.ok and not (no and no[G.id(n)]) then
             n.d, n.hops = LINE + extra(n) + (x and far(n.e[5], n.e[6], x, y) or 0), 1
             push(h, n, n.d)
         end
@@ -194,7 +218,7 @@ function G.back(zone, x, y, ctx)
         if not b.done then
             b.done = true
             for _, n in ipairs(into[b.z] or {}) do
-                if n.ok and not n.done and n.z ~= zone then
+                if n.ok and not n.done and (no or n.z ~= zone) then
                     local w = walk(n, b)
                     if w >= 0 then
                         local d = b.d + w + LINE + extra(n) + round_dungeon(b.z, zone)
@@ -211,21 +235,42 @@ function G.back(zone, x, y, ctx)
 end
 
 -- the ways out of `here` that lead to a place, best first: { exit, hops, d, kind, name, then_to }
-function G.exits_to(here, x0, y0, zone, x, y, ctx)
-    G.back(zone, x, y, ctx)
+-- (when the walking maps know no way at all, one with a guess in it is still better than none)
+function G.exits_to(here, x0, y0, zone, x, y, ctx, no)
+    local l = G.sure_exits(here, x0, y0, zone, x, y, ctx, no)
+    if #l == 0 and not no then
+        G.guess = true
+        local ok, r = pcall(G.sure_exits, here, x0, y0, zone, x, y, ctx)
+        G.guess = nil
+        if ok then l = r end
+    end
+    return l
+end
+function G.sure_exits(here, x0, y0, zone, x, y, ctx, no)
+    G.back(zone, x, y, ctx, no)
     local out = {}
     for _, n in ipairs(by_zone[here] or {}) do
         if n.d then
             local after = n
             while after and after.to >= 1000 do after = after.next end      -- (into the crystals: where you come out)
             out[#out + 1] = { exit = n.e, kind = n.kind, name = n.e[10], hops = n.hops, d = n.d + far(x0, y0, n.e[2], n.e[3]),
-                              to = after and after.to or n.to, out = (n.to >= 1000 and n.next) and n.next.e[10] or nil }
+                              node = n, to = after and after.to or n.to, out = (n.to >= 1000 and n.next) and n.next.e[10] or nil }
         end
     end
     for _, n in ipairs(by_zone[G.SPELL] or {}) do              -- (cast where you stand)
-        if n.d then out[#out + 1] = { exit = n.e, kind = 'spell', name = n.e[10], hops = n.hops, d = n.d, to = n.to } end
+        if n.d then out[#out + 1] = { exit = n.e, kind = 'spell', name = n.e[10], hops = n.hops, d = n.d, to = n.to, node = n } end
     end
     table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+
+-- the zones a way goes through after `here`: { zone, kind, name } each
+function G.chain(n)
+    local out = {}
+    while n and #out < 30 do
+        if n.to < 1000 then out[#out + 1] = { n.to, n.kind, n.e[10] } end
+        n = n.next
+    end
     return out
 end
 

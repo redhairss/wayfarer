@@ -66,6 +66,7 @@ function A.draw(win, zone_name_of)
     local hunt = not free and hunts.current(cfg) or nil
     if free then e = { name = free.label } elseif hunt then e = hunt else e, stop = A.guided(cfg, ctx.level) end
     if e == nil then
+        A.target = nil
         guide.mark(nil, false)
         route.stop()
         return
@@ -84,12 +85,14 @@ function A.draw(win, zone_name_of)
     local line_ok, line_err = true, nil                        -- (an error in the line takes only the line away)
     if cfg.guide_line ~= false and not A.line_err then line_ok, line_err = pcall(route.update, t, ctx) else route.stop() end
     local spot = t                                             -- what the arrow and the light are on: the place, or the exit to it
-    local way = not here and route.exit or nil
+    local way = route.exit                                     -- (in the place's own zone too: when it's only reached from the next one)
+    if way then here = false end
     if way and way.x then
         local to = zone_name_of(way.zone_id) or 'the next zone'
         local tag = (way.kind == 'ship' and ('Board ' .. way.name)) or (way.kind == 'crystal' and way.name) or ('To ' .. to)
         spot = { kind = 'npc', fixed = true, npc = tag, zone_id = ctx.zone_id, zone = to, x = way.x, y = way.y, z = way.z }
     end
+    A.target = t
     guide.update(spot, ctx, route.ahead(7))
     if line_ok then line_ok, line_err = pcall(route.draw) end
     if not line_ok then

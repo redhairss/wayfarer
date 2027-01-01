@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.13.0'
+addon.version = '1.14.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -48,6 +48,7 @@ local window = require('ui.window')
 local tracker = require('ui.tracker')
 local alerts = require('ui.alerts')
 local arrow = require('ui.arrow')
+local link = require('core.link')
 local menu = require('ui.menu')
 local keys = require('ui.keys')
 local pad = require('core.pad')
@@ -306,6 +307,7 @@ ashita.events.register('load', 'wayfarer_load', function()
     window.say = say
     window.set_key = set_key
     window.restart = restart
+    link.start(window, function() return cfg and cfg.guide_on and arrow.target or nil end)
     if cfg.reopen then
         cfg.reopen, window.open[1] = false, true
         save_soon()
@@ -637,6 +639,7 @@ ashita.events.register('d3d_present', 'wayfarer_present', function()
     end
     read_game()
     if S.quiet and os.clock() < S.quiet then
+        link.frame(true)
         return
     end
     pad.frame()                                                  -- (what the controller pressed since the last frame)
@@ -656,6 +659,7 @@ ashita.events.register('d3d_present', 'wayfarer_present', function()
             end
         end
     end
+    link.frame(false)
     if state.version ~= last_version then
         last_version = state.version
         if state.loaded then

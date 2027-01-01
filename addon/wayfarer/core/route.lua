@@ -33,7 +33,7 @@ local function open_mesh(zone)
         end)
     end
     for _, d in ipairs(tries) do
-        local m, why = N.open(d .. SEP .. 'navmeshes' .. SEP .. name .. '.nav')
+        local m, why = N.open(d .. SEP .. 'navmeshes' .. SEP .. name .. '.nav', graph.bridges[zone])
         if m then mesh, folder = m, d; return m end
         problem = why
     end
@@ -68,27 +68,37 @@ local function plan(t, here, x, y, h, ctx)
     if graph.aboard(ctx.zone_name) then return nil, 'aboard' end
     local m, no = open_mesh(here)
     local from = { x = x, y = y, h = h }
+    local list
     if t.zone_id == here then
         if m == nil then return nil, no or 'no walking map' end
         local p, why = m:path(from, { x = t.x, y = t.y, h = t.z or h }, 12, 300)
-        if p == nil then return nil, why end
-        return { points = even(p), hops = 0 }
+        if p then return { points = even(p), hops = 0 } end
+        if t.live or graph.aboard(ctx.zone_name) then return nil, why end
+        no = graph.not_in(t.zone_id, t.x, t.y, t.z)           -- (closed off from here: out, and back in where it does lead there)
+        if no == nil then return nil, why end
+        local out = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx, no)
+        if #out == 0 then return nil, why end
+        list = out
+    else
+        list = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx, graph.not_in(t.zone_id, t.x, t.y, t.z))
+        if #list == 0 then list = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx) end      -- (none you can take: then as near as it gets)
     end
-    local list = graph.exits_to(here, x, y, t.zone_id, t.x, t.y, ctx)
     if #list == 0 then return nil, m == nil and (no or 'no walking map') or 'no way there that you can take' end
+    for _, c in ipairs(list) do c.chain = graph.chain(c.node) end                -- (now: the next search starts the nodes afresh)
     local best
     for i = 1, math.min(#list, 8) do                           -- the first ones may be in a part of the zone you can't reach
         local c = list[i]
         local e = c.exit
         if best and c.d >= best.d then break end
         if c.kind == 'spell' then
-            best = { d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = 'spell', name = c.name } }
+            best = { chain = c.chain, d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = 'spell', name = c.name } }
         elseif m then
             local p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 12, 300)
+            if len == 'the place is off the walking map' then p, len = m:path(from, { x = e[2], y = e[3], h = e[4] }, 40, 300) end
             if p then
                 c.d = c.d - far(x, y, e[2], e[3]) + len
                 if best == nil or c.d < best.d then
-                    best = { d = c.d, points = even(p), hops = c.hops,
+                    best = { chain = c.chain, d = c.d, points = even(p), hops = c.hops,
                              exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
                 end
             end
@@ -97,12 +107,13 @@ local function plan(t, here, x, y, h, ctx)
     if best == nil then                                        -- no line to draw, but the arrow can still point at the best way out
         local c = list[1]
         local e = c.exit
-        return { d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
+        return { chain = c.chain, d = c.d, hops = c.hops, exit = { zone_id = c.to, kind = c.kind, name = c.name, out = c.out, x = e[2], y = e[3], z = e[4] } }
     end
     return best
 end
 
 function R.stop()
+    R.chain = nil
     job, job_sig, R.points, R.exit, R.left, R.hops, R.why = nil, nil, nil, nil, nil, 0, ''
     seen = {}
 end
@@ -137,6 +148,7 @@ function R.update(t, ctx)
         if not ok or coroutine.status(job) == 'dead' then
             job, retry_at = nil, now + 1.5
             if ok and res then
+                R.chain, R.version = res.chain, (R.version or 0) + 1
                 R.points, R.exit, R.hops, R.why, at, seen = res.points, res.exit, res.hops, '', 1, {}
                 R.left = R.points and R.points[1].left or nil
                 if R.points == nil then retry_at = now + 8 end

@@ -12,7 +12,7 @@ local there = nil
 
 function G.start(cfg, p, zone_name_of)
     G.on = { key = 'go', label = p.name, npc = p.name, zone_id = p.zone_id, zone = zone_name_of(p.zone_id) or '?', x = p.x, y = p.y, z = p.z,
-             kind = p.x and 'npc' or 'zone', why = 'go', fixed = p.kind == 'monster', area = p.kind == 'monster' }
+             kind = p.x and 'npc' or 'zone', why = 'go', fixed = p.kind == 'monster' or p.kind == 'place', quest = p.quest, area = p.kind == 'monster' }
     G.was_on = cfg.guide_on                                    -- (the arrow may be off for quests: off again afterwards)
     cfg.guide_on, there = true, nil
     G.version = (G.version or 0) + 1

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0
+
+- New: the line leads you to places you can't just walk to. Many quest places are closed off from their own area and only reached through a cave next door, like most of the Rise of the Zilart headstones. Wayfarer now knows for about 1,200 places (quests, shops, monsters) which entrance leads there, and takes you out and back in.
+- New: the line goes over doors, ledges and the sandpits of Quicksand Caves, where it used to stop or go a long way round.
+- New: with Mistglass 0.42.0, pick a place on its map and Wayfarer leads you there. The way is drawn on Mistglass's maps too.
+- Fixed: some trips went in circles through areas you didn't need, like Norg to Kazham.
+
 ## 1.13.0
 
 - New: Wayfarer works with a controller. Hold L2 and press R3 to open or close the window (LT and the right stick on an Xbox pad). The D-pad moves, Cross chooses, Circle goes back, L1 and R1 turn the pages.

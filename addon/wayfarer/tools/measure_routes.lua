@@ -2,9 +2,10 @@
 package.path = arg[1] .. '/?.lua;' .. package.path
 local N, R = require('core.navmesh'), dofile(arg[3])
 local none, all, over, off = 0, 0, 0, 0
+local okb, B = pcall(dofile, arg[1] .. '/cdata/bridges.lua'); B = okb and B or {}
 local d = {}
 for z, list in pairs(R.exits) do
-    local m = R.nav[z] and N.open(arg[2] .. '/navmeshes/' .. R.nav[z] .. '.nav')
+    local m = R.nav[z] and N.open(arg[2] .. '/navmeshes/' .. R.nav[z] .. '.nav', B[z])
     for from, l2 in pairs(R.exits) do
         for i, e in ipairs(l2) do
             if e[1] == z and z < 1000 then                     -- (1000 and up: no place to walk in)
@@ -13,6 +14,7 @@ for z, list in pairs(R.exits) do
                     all = all + 1
                     local p, len, _, cost
                     if m then p, len, _, cost = m:path({ x = e[5], y = e[6], h = e[7] }, { x = x[2], y = x[3], h = x[4] }, 12) end
+                    if m and len == 'the place is off the walking map' then p, len, _, cost = m:path({ x = e[5], y = e[6], h = e[7] }, { x = x[2], y = x[3], h = x[4] }, 40) end      -- (the line itself lies past the edge)
                     if p then
                         t[j] = math.floor(len + 0.5)
                         if len > cost * 1.02 + 3 then over = over + 1 end

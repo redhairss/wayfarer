@@ -933,6 +933,33 @@ if not drawfile then                              -- 1.13.0: the controller
     cfg.pad_open = 'off'; ok(not chord() and not win.open[1], 'switched off: nothing opens'); cfg.pad_open = 'l2r3'
     for i = said0 + 1, #said do if said[i]:find(' stopped: ') then ok(false, said[i]) end end
 end
+if not drawfile then                              -- 1.14.0: places only some ways in lead to, and Mistglass asking to be led there
+    local cfg, R, LK, go, graph = win.cfg, require('core.route'), require('core.link'), require('core.go'), require('core.graph')
+    local sent, was = {}, vana; cfg.crystals, cfg.go_crystals, cfg.go_spells = {}, false, false
+    local function stand(zone, x, y, z) G.zone, G.x, G.y, G.z = zone, x, y, z; for _ = 1, 200 do frame(nil, 0.1) end end
+    local function last() for i = #sent, 1, -1 do if sent[i].on then return sent[i] end end end
+    local V2 = { addons = { send = function(n, t, d) ok(n == 'mistglass' and t == 'way', 'to Mistglass'); sent[#sent + 1] = d; return true end } }
+    local up; for i = 1, 40 do local n, v = debug.getupvalue(LK.frame, i); if n == 'V' then up = i end end; debug.setupvalue(LK.frame, up, V2)
+    for i = 1, 40 do local n, v = debug.getupvalue(LK.frame, i); if n == 'send' then for j = 1, 10 do if debug.getupvalue(v, j) == 'V' then debug.setupvalue(v, j, V2) end end end end
+    local stones = { { 127, -74.6, -89.7, -5.3, 'Ice' }, { 113, -109.6, 454, -8.8, 'Wind' }, { 102, -172.7, -508.3, 37.9, 'Water' }, { 121, 232.3, 280, -1.1, 'Light' }, { 125, -112.3, -220.5, 10, 'Earth' }, { 123, 493.9, 303.5, 19.7, 'Fire' } }
+    local function ask(list) LK.hear({ from = 'mistglass', topic = 'go', data = { name = 'Headstone Pilgrimage', places = list } }) end
+    -- in the jungle, on the wrong side of the wall: out through Yhoator and the volcano
+    ask({ stones[6] }); stand(123, -239.7, 528.1, -1.6)
+    local w = last(); local s = {}; for _, c in ipairs(w and w.steps or {}) do s[#s + 1] = c[1] end
+    ok(table.concat(s, ' ') == '124 205 123', 'Yuhtunga: ' .. table.concat(s, ' ')); ok(w and #w.points > 60 and w.here == 123 and w.quest == 'Headstone Pilgrimage', 'with the line')
+    texts = {}; frame(nil, 0.1); ok(has('Head to Yhoator Jungle') or has('HEAD TO'), 'the arrow says so too')
+    stand(123, 420, 476.8, 18.6); w = last(); ok(#w.steps == 0 and #w.points > 60 and R.exit == nil, 'on the right side: straight to it'); stand(123, 493, 303, 19.7); ok(go.on == nil and not sent[#sent].on, 'there: it ends')
+    -- the others, each from the near side of its zone
+    for _, c in ipairs({ { 3, 102, 795.1, -40, 28.2, '193 102' }, { 5, 125, 379.3, -8, 7, '208 125' }, { 1, 126, -240, 50, -20, nil } }) do
+        ask({ stones[c[1]] }); stand(c[2], c[3], c[4], c[5]); w = last(); s = {}; for _, e in ipairs(w.steps) do s[#s + 1] = e[1] end
+        if c[6] then ok(table.concat(s, ' ') == c[6], stones[c[1]][5] .. ': ' .. table.concat(s, ' ')) end
+    end
+    ask({ stones[5], stones[3] }); ok(go.on.zone_id == 102 or go.on.zone_id == 125, 'the nearest of two'); stand(102, 795.1, -40, 28.2); ask({ stones[5], stones[3] }); ok(go.on.zone_id == 102, 'the nearest from here')
+    ask({ { 'x' }, 5, { 1 / 0, 2, 3 } }); ok(go.on.zone_id == 102, 'nonsense is left alone'); LK.hear({ from = 'other', topic = 'stop' }); ok(go.on, 'only Mistglass is heard')
+    S0 = require('core.style'); S0.quiet = os.clock() + 1e6; ask({ stones[6] }); stand(123, -239.7, 528.1, -1.6); ok(#last().steps == 3, 'found with its map open, too'); if os.getenv('WAY') then local f = raw(os.getenv('WAY'), 'w'); local function ser(v) if type(v) == 'table' then local o = {}; for k, x in pairs(v) do o[#o + 1] = '[' .. (type(k) == 'number' and k or ('%q'):format(k)) .. ']=' .. ser(x) end return '{' .. table.concat(o, ',') .. '}' end return type(v) == 'string' and ('%q'):format(v) or tostring(v) end; f:write('return ' .. ser(last())); f:close() end
+    S0.quiet = nil; LK.hear({ from = 'mistglass', topic = 'stop' }); frame(nil, 0.1); ok(go.on == nil and not sent[#sent].on, 'stopped')
+    debug.setupvalue(LK.frame, up, rawget(_G, 'vana')); vana = was; cfg.go_crystals, cfg.go_spells = true, true; G.zone, G.x, G.y, G.z = 230, 0, 0, 0; frame(nil, 1)
+end
 if not drawfile then                              -- hidden during cutscenes, when asked for
     local cfg = win.cfg
     local AL = require('ui.alerts'); G.ents[1] = G.ents[1] or { id = 4242, name = 'Tester', x = G.x, y = G.y }

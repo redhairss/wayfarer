@@ -23,11 +23,12 @@ A quest and mission journal: what you've done, what you're on, what you can take
 - XI Forever Offline. The marker and the line on the ground need VanaCore; the line also needs the server on the same PC.
 - **Kxteel's Journal add-on, installed (it doesn't have to be loaded).** Most walkthroughs, the rewards and the missions are read from its files. Without it you get the server's quest list, statuses, start NPCs, the arrow to them and Wayfarer's own walkthroughs (about 160 quests), but no missions.
 - Wayfarer's own walkthroughs fill the quests Journal has no steps for, most of them in Jeuno, and replace some where steps were missing or wrong. These pages say "Wayfarer's steps".
+- With Mistglass 0.42.0 or later, pick a quest's place on its full map and Wayfarer leads you there, with the way drawn on Mistglass's maps.
 - With the Mistglass add-on installed, Wayfarer wears its look and follows the skin you pick there with `/mist skin` (the painted skins need Mistglass 0.17.0 or later). `/way look` switches to the classic look.
 
 ## Install
 
-Download `wayfarer-1.13.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.14.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json

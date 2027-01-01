@@ -1,11 +1,10 @@
 {
-"version": "1.13.0",
+"version": "1.14.0",
 "notes": [
-"New: Wayfarer works with a controller. Hold L2 and press R3 to open or close the window (LT and the right stick on an Xbox pad). The D-pad moves, Cross chooses, Circle goes back, L1 and R1 turn the pages.",
-"New: Triangle on a quest opens its menu (pin it, be guided there, write a note, hide it). Square opens the search with a keyboard on the screen, and notes use that keyboard too.",
-"New: a line at the bottom of the window shows what each button does, with PlayStation, Xbox or Nintendo names. Item cards open beside what you're on.",
-"The left stick still walks while the window is open, and while you hold L2 or R2 your macros and Mistglass's cross hotbar work as always. Choose and back follow the game's own Confirm button (with VanaCore).",
-"New: `/way pad` opens the window for the controller from a macro. The SETTINGS tab has other button pairs, or none."
+"New: the line leads you to places you can't just walk to. Many quest places are closed off from their own area and only reached through a cave next door, like most of the Rise of the Zilart headstones. Wayfarer now knows for about 1,200 places (quests, shops, monsters) which entrance leads there, and takes you out and back in.",
+"New: the line goes over doors, ledges and the sandpits of Quicksand Caves, where it used to stop or go a long way round.",
+"New: with Mistglass 0.42.0, pick a place on its map and Wayfarer leads you there. The way is drawn on Mistglass's maps too.",
+"Fixed: some trips went in circles through areas you didn't need, like Norg to Kazham."
 ],
 "files": {
 "LICENSE": [
@@ -13,8 +12,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-9565,
-"d5e1def9f31afc8f3ce9bf9a9561b2b280857257422a6b2487852611ec4d3254"
+9706,
+"4814dd2eea7e4a407d047977459878d5c09185ef6c8e2cf6e21dbf998bb538b3"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -184,6 +183,10 @@
 170364,
 "ee265c1c9728be9491c7f0d7fcdcb2f97bc35040a6dc1f9815265cee333e155b"
 ],
+"cdata/bridges.lua": [
+13730,
+"c4ba09ddba10d1732aaaa071e7473e54a33fbf90c2809baed6ec2457106bf89b"
+],
 "cdata/fuller.lua": [
 65375,
 "4b66f40d06f17a9e14ab704bbe811f21c312923d65b4ee0da8ee9926fa3030de"
@@ -197,8 +200,8 @@
 "5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
 ],
 "cdata/routes.lua": [
-132508,
-"ef7a53b4bb432670a4b619c1829cd7f269db4580bc23b455fad06e6da6a411b0"
+133512,
+"c61e6b94f667c324bb93235b2a6ad0f155a0e2b61c9841002f762eb09e9f0d41"
 ],
 "cdata/server_quests.lua": [
 97225,
@@ -211,6 +214,10 @@
 "cdata/walkthroughs.lua": [
 46787,
 "67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
+],
+"cdata/ways_in.lua": [
+27752,
+"9eb61521679882c0f10f10180c91e0c661c47d75fdcd1de3f86ae622e6177993"
 ],
 "cdata/zone_levels.lua": [
 4844,
@@ -241,12 +248,12 @@
 "dd69f26fa35e1ca6376862085224a83b00627bdcb019483e16303d838efacc72"
 ],
 "core/go.lua": [
-3387,
-"8516fc886023acb5de685fb4f199b911f1a0de9d1f977e72159fbec65f57afab"
+3425,
+"49ca0a643cdec92cf3cd0b67e152f412ab361cb009a273baf5c5aad73aebcd7c"
 ],
 "core/graph.lua": [
-10865,
-"ebb3c6fcbdedbcb3134e347e784070f0aa6a44c08fd50d3ed6e3d16340552cee"
+12844,
+"16743c2918002f2c388fea15fd3d63f40f948bbcd1e5f47d154a75a7df5a9e59"
 ],
 "core/guide.lua": [
 13448,
@@ -260,13 +267,17 @@
 2662,
 "ebf4e8387128f3627e3b892f6513ecad05fc4c1063bfdfbb6beb421707ddb3ed"
 ],
+"core/link.lua": [
+3950,
+"092280055aebb752cb434149c4b01cac776c13c9e403975045d4b29a9042ea81"
+],
 "core/miles.lua": [
 4242,
 "7ad29ef1e3808c9b7b37aa7b039be0f1e196effe682fcd24c6c704585969134b"
 ],
 "core/navmesh.lua": [
-15535,
-"df171dcd30b9d9779e57faa9fcd023bb60bab91410d4044f93a7f1d6016dcdb9"
+16955,
+"f7a24da8ecdd512650e01c28e913c850ba9e1d1846eb6c556af0eedcf8d72062"
 ],
 "core/needs.lua": [
 13929,
@@ -289,8 +300,8 @@
 "f909debdef5c112568eff34897ac1606cab5b51e74f2f19c27de4e87747e3a6c"
 ],
 "core/route.lua": [
-8913,
-"84609653ae0ca1e7cb8f550edc6eff06581075af3fe2c83e68eeaab7f6cd23b9"
+9902,
+"78350ff0b6a9a5af1bfb64afc47f6d7874f184ca168a4236921e95430b2b6357"
 ],
 "core/skin.lua": [
 15955,
@@ -328,6 +339,10 @@
 6161,
 "50a29636ddb8e1a9547d16721df979259e0111f9963c19337de7f4d8bd105412"
 ],
+"tools/build_bridges.lua": [
+12916,
+"2bb50c3792bd898728191d4331edcd213a01147dc7cd5e7cca06945432e7cc69"
+],
 "tools/build_npcs.py": [
 1766,
 "b815f54567f270d856c518cae2dbf35dce747022e07241c6aa72dd25b7d13280"
@@ -344,21 +359,33 @@
 11130,
 "39406aec0e866c332fa5cd5402d18962e2292de8f91797beb58fdfc81ee25bcd"
 ],
+"tools/build_ways_in.lua": [
+3151,
+"90a9838c78d79dc516b280c5c2fb417469c371b9750350a827140aaf1c5a629b"
+],
 "tools/build_zone_levels.py": [
 1796,
 "3b4f95f4c014b34acfa816125acd61f79cd0aedf47dfe1c481ab95f5941864b8"
 ],
+"tools/list_falls.py": [
+2240,
+"ff6b136ba6c1fdaeb34ea490f2daf10f466076a471ce7366adda31516c847c2f"
+],
+"tools/list_places.lua": [
+1946,
+"41b74aa4a778db8bd1d75a6bbbd2a774b21120ebc28697290ac4c3f21f11f0ba"
+],
 "tools/measure_routes.lua": [
-2733,
-"3d8335d370ebe9e7c2d4ead902f56d872379b515432354590aa5c0e5cf9cd2c0"
+3043,
+"1e22ed7d5249a908af40ff5724ca02787bd1b7dbb8b0699930041d3e922fb0f2"
 ],
 "ui/alerts.lua": [
 7660,
 "da16a661a4f2e0d7d9a8d6a893c74a9cd52cfc06fadf96bbba8029525da476dc"
 ],
 "ui/arrow.lua": [
-11977,
-"34c678a3948c73d30e0e2e7a95e7346ac33a67936352ed884043ab1fde4fc9cf"
+12141,
+"d34e447e0fa17add14383173067f163a4a8757312d0223e0346223ad24891e7e"
 ],
 "ui/keys.lua": [
 4724,
@@ -381,8 +408,8 @@
 "fcc6dde51c2f66810dc031f53a90c5f4b1385dfe107889d502c2c115b32d4970"
 ],
 "wayfarer.lua": [
-27883,
-"d4d07ba6a60e9cc12817005f265e6dc6789dbfa61337229d3dc947cbcc1fbb94"
+28055,
+"a7911b6c189c34ade1c24ab265e849ba7b622f71e4f0761360180473e20b6f0b"
 ]
 }
 }

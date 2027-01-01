@@ -19,7 +19,8 @@ local STEP = 16384                                             -- (a polygon's k
 local function i32(s, off) return ffi.cast('const int32_t*', ffi.cast('const uint8_t*', s) + off)[0] end
 local function f32(s, off) return ffi.cast('const float*', ffi.cast('const uint8_t*', s) + off)[0] end
 
-function N.open(path)
+-- `bridges`: cdata/bridges.lua's for this zone, { x, y, h, x, y, h, kind }: over a door, a ledge or a lift the map has a hole at
+function N.open(path, bridges)
     local f = io.open(path, 'rb')
     if not f then return nil, 'no walking map for this zone' end
     local s = f:read('*a'); f:close()
@@ -35,7 +36,33 @@ function N.open(path)
         m.at[k] = m.at[k] or {}; table.insert(m.at[k], t)
         off = off + size
     end
+    m.bridges = bridges
     return m
+end
+
+-- each bridge as a link both ways: a narrow doorway where it starts. Up a ledge costs more: there may be another way round
+function M:bridged()
+    local out = {}
+    self.over = out
+    for _, b in ipairs(self.bridges or {}) do
+        local k1, x1, h1, z1 = self:nearest(b[1], -b[3], -b[2], 2)
+        local k2, x2, h2, z2 = self:nearest(b[4], -b[6], -b[5], 2)
+        if k1 and k2 and k1 ~= k2 then
+            local function add(k, to, x, h, z, dx, dz, up)
+                local P = self:poly(k)
+                local area = 0
+                for i = 0, P.n - 1 do local j = (i + 1) % P.n; area = area + P.x[i] * P.z[j] - P.x[j] * P.z[i] end
+                local l = sqrt(dx * dx + dz * dz)
+                if l < 0.01 then dx, dz, l = 1, 0, 1 end
+                local s = (area > 0 and 0.1 or -0.1) / l
+                out[k] = out[k] or {}
+                table.insert(out[k], { to, x + dz * s, h, z - dx * s, x - dz * s, h, z + dx * s, up > 2.5 and 250 or 0 })
+            end
+            add(k1, k2, x1, h1, z1, x2 - x1, z2 - z1, h2 - h1)
+            add(k2, k1, x2, h2, z2, x1 - x2, z1 - z2, h1 - h2)
+        end
+    end
+    return out
 end
 
 -- a tile's polygons: { n, vx, vh, vz (file axes), nei }, and its edges on each side
@@ -79,6 +106,7 @@ function M:links(key)
     if out then return out end
     out = {}
     self.linked[key] = out
+    for _, l in ipairs((self.over or self:bridged())[key] or {}) do out[#out + 1] = l end
     local t = floor(key / STEP)
     local T = self:tile(t)
     local P = T.polys[key % STEP]
@@ -277,7 +305,7 @@ function M:search(from, to, reach, slice, skip, only)
                             nx, nh, nz = L[2] + ex * f, L[3] + (L[6] - L[3]) * f, L[4] + ez * f
                         end
                     end
-                    local c = c0 + sqrt((nx - x) ^ 2 + (nh - h) ^ 2 + (nz - z) ^ 2)
+                    local c = c0 + sqrt((nx - x) ^ 2 + (nh - h) ^ 2 + (nz - z) ^ 2) + (L[8] or 0)
                     if c < (cost[k] or huge) then
                         cost[k], prev[k], door[k], px[k], ph[k], pz[k] = c, key, L, nx, nh, nz
                         local f = c + sqrt((nx - gx) ^ 2 + (nh - gh) ^ 2 + (nz - gz) ^ 2)
