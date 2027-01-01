@@ -144,8 +144,8 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
     end
     local here = ctx.zone_id
     local home = e.zone and db.zone_ids[db.znorm(e.zone)] or nil     -- (the zone the quest starts in)
-    local function npc_target(name, why, prefer)
-        local p, real = spot_of(name, here, prefer or home)
+    local function npc_target(name, why, prefer, meant)        -- (meant: the area this step is about, core/where.lua)
+        local p, real = spot_of(name, meant or here, meant or prefer or home)
         if p == nil then
             return nil
         end
@@ -172,15 +172,15 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
         local spot = spot_target(e, step, zone_name_of)
         if spot then return spot end
         local named = npcs_in(step)
-        local z = zone_in(step)
+        local z, who = zone_in(step), db.step_who and db.step_who[step] or {}
         for _, n in ipairs(named) do                           -- someone named here, in this zone
-            local p = spot_of(n.name, here, nil)
-            if p and p[1] == here then
+            local p, meant = spot_of(n.name, here, nil), who[db.norm(n.name)]
+            if p and p[1] == here and (meant == nil or meant == here) then
                 return npc_target(n.name, 'step', here)
             end
         end
         for _, n in ipairs(named) do
-            local t = npc_target(n.name, 'step', z and z.id or home)
+            local t = npc_target(n.name, 'step', z and z.id or home, who[db.norm(n.name)])
             if t then
                 return t
             end
@@ -220,9 +220,9 @@ function G.place_of(e, step, zone_name_of)
     end
     local spot = spot_target(e, step, zone_name_of)
     if spot then return spot end
-    local z = zone_in(step)
+    local z, who = zone_in(step), db.step_who and db.step_who[step] or {}
     for _, n in ipairs(npcs_in(step)) do
-        local t = npc(n.name, z and z.id)
+        local t = npc(n.name, who[db.norm(n.name)] or z and z.id)
         if t then return t end
     end
     return z and { key = e.key, label = e.name, zone_id = z.id, zone = z.name, kind = 'zone', why = 'step' } or nil

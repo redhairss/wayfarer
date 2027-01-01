@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.1
+
+- Fixed: steps now say which area a person is in when another area, or none, was named. In The Road Forks, Yoran-Oran is in Windurst Walls, not in Windurst Waters. About 700 steps of quests and missions were missing this; the areas come from the server's own quest scripts.
+- Fixed: the arrow goes to the right one when the same person stands in more than one area.
+- Fixed: map squares written twice, like "(E-5) at (E-5)", and steps set in the past that didn't say [S].
+
 ## 1.14.0
 
 - New: the line leads you to places you can't just walk to. Many quest places are closed off from their own area and only reached through a cave next door, like most of the Rise of the Zilart headstones. Wayfarer now knows for about 1,200 places (quests, shops, monsters) which entrance leads there, and takes you out and back in.

@@ -259,6 +259,22 @@ for i, n in pairs(gamenames.keys) do keyitem[bag.plain(n)] = i end
 local function event(ev, nums, npc, zone) G.ents[9] = { id = 900, name = npc, x = 1, y = 1 }
     local b = '\0\0\0\0' .. le(900); for i = 1, 8 do b = b .. le((nums[i] or 0) % 4294967296) end
     handlers.packet_in({ id = 0x34, data = b .. string.char(9, 0) .. le(zone):sub(1, 2) .. le(ev):sub(1, 2) .. le(ev) }) end
+-- where somebody in a step is: the step says the area when another one, or none, was named (core/where.lua)
+do
+    local W, guide = require('core.where'), require('core.guide')
+    local function zn(id) return zones[id] end
+    if jmode == 'journal' then
+        local e = db.by_key['m:cop:325']
+        ok(e.steps[6]:find('Yoran-Oran in Windurst Walls (E-5)', 1, true) and not e.steps[6]:find(') at (', 1, true), 'The Road Forks: ' .. e.steps[6])
+        ok(e.steps[6]:find('Kyume-Romeh in Windurst Waters (F-10)', 1, true), 'and back to the Waters: ' .. e.steps[6])
+        ok(db.step_who[e.steps[6]].yoranoran == 239 and db.step_who[e.steps[6]].kyumeromeh == 238, 'who is where')
+        local t = guide.place_of(e, e.steps[11], zn); ok(t and t.npc == 'Yoran-Oran' and t.zone_id == 239, 'the arrow leads to the Walls: ' .. tostring(t and t.zone))
+        for _, x in ipairs(db.entries) do for _, s in ipairs(x.steps or {}) do ok(not s:find('(%(%u%-%d+%)) at %1'), 'a square twice: ' .. s) end end
+        local was = {} for _, x in ipairs(db.entries) do was[x.key] = table.concat(x.steps or {}, '|') end
+        ok(W.place(db, dir .. '/', zn) == 0, 'a second time changes nothing')
+        for _, x in ipairs(db.entries) do ok(was[x.key] == table.concat(x.steps or {}, '|'), 'the same: ' .. x.key) end
+    end
+end
 -- our own walkthroughs: every quest is there, every step leads somewhere, every item is an item
 do
     local own, guide = dofile(dir .. '/cdata/walkthroughs.lua'), require('core.guide')
@@ -276,7 +292,7 @@ do
             for i, s in ipairs(e.steps) do
                 steps = steps + 1
                 ok(not seen[s] or seen[s] == (type(o.steps[i]) == 'table' and table.concat(o.steps[i].at or {}, ' ') or ''), 'one spot only for: ' .. s:sub(1, 60)); seen[s] = type(o.steps[i]) == 'table' and table.concat(o.steps[i].at or {}, ' ') or ''
-                ok(#s < 420, 'not too long: ' .. key .. ' ' .. i)
+                ok(#s < 460, 'not too long: ' .. key .. ' ' .. i)
                 local p, r = guide.place_of(e, s, function(z) return zones[z] end), needs.read(s)
                 if r.unsure then lost[#lost + 1] = key .. ' ' .. i .. ' item?  ' .. s:sub(1, 110) end
                 if p == nil and #r.get == 0 then lost[#lost + 1] = key .. ' ' .. i .. ' place? ' .. s:sub(1, 110) end

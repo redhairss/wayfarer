@@ -1,10 +1,9 @@
 {
-"version": "1.14.0",
+"version": "1.14.1",
 "notes": [
-"New: the line leads you to places you can't just walk to. Many quest places are closed off from their own area and only reached through a cave next door, like most of the Rise of the Zilart headstones. Wayfarer now knows for about 1,200 places (quests, shops, monsters) which entrance leads there, and takes you out and back in.",
-"New: the line goes over doors, ledges and the sandpits of Quicksand Caves, where it used to stop or go a long way round.",
-"New: with Mistglass 0.42.0, pick a place on its map and Wayfarer leads you there. The way is drawn on Mistglass's maps too.",
-"Fixed: some trips went in circles through areas you didn't need, like Norg to Kazham."
+"Fixed: steps now say which area a person is in when another area, or none, was named. In The Road Forks, Yoran-Oran is in Windurst Walls, not in Windurst Waters. About 700 steps of quests and missions were missing this; the areas come from the server's own quest scripts.",
+"Fixed: the arrow goes to the right one when the same person stands in more than one area.",
+"Fixed: map squares written twice, like \"(E-5) at (E-5)\", and steps set in the past that didn't say [S]."
 ],
 "files": {
 "LICENSE": [
@@ -13,7 +12,7 @@
 ],
 "README.md": [
 9706,
-"4814dd2eea7e4a407d047977459878d5c09185ef6c8e2cf6e21dbf998bb538b3"
+"7bb4d1e4d469c101be167cf60d209f017d32552a277d207acacc533c9467754d"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -211,6 +210,10 @@
 491907,
 "ea0e2ec320909c9ec562e3e9f96412b45e632e7b4fd1efde03d7d5fab54bc821"
 ],
+"cdata/step_zones.lua": [
+70805,
+"f7850871cd2eac03717718cb7b61c7b9761c904bf0940b756de3b31885569790"
+],
 "cdata/walkthroughs.lua": [
 46787,
 "67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
@@ -256,8 +259,8 @@
 "16743c2918002f2c388fea15fd3d63f40f948bbcd1e5f47d154a75a7df5a9e59"
 ],
 "core/guide.lua": [
-13448,
-"f9a0157404617d7008122e3b3919c469105806270704596a1927221dd31c12b1"
+13739,
+"0e5d6f5250acb8c1e2f382c32c11b4cd45709537a1c4875f04502a9ba31ae0ca"
 ],
 "core/hunts.lua": [
 4031,
@@ -339,6 +342,10 @@
 6161,
 "50a29636ddb8e1a9547d16721df979259e0111f9963c19337de7f4d8bd105412"
 ],
+"core/where.lua": [
+8509,
+"e079354a70c8b42628969e611bb198c1e177f752745816c4a190805305561663"
+],
 "tools/build_bridges.lua": [
 12916,
 "2bb50c3792bd898728191d4331edcd213a01147dc7cd5e7cca06945432e7cc69"
@@ -358,6 +365,10 @@
 "tools/build_sources.py": [
 11130,
 "39406aec0e866c332fa5cd5402d18962e2292de8f91797beb58fdfc81ee25bcd"
+],
+"tools/build_step_zones.py": [
+3863,
+"bfc0961856ec56a437ad3a73a6776e93616c9ac5f3d9c17a3679be2bd657a0f5"
 ],
 "tools/build_ways_in.lua": [
 3151,
@@ -408,8 +419,8 @@
 "fcc6dde51c2f66810dc031f53a90c5f4b1385dfe107889d502c2c115b32d4970"
 ],
 "wayfarer.lua": [
-28055,
-"a7911b6c189c34ade1c24ab265e849ba7b622f71e4f0761360180473e20b6f0b"
+28136,
+"f3fabe61ac1b2489ec68d9cbf1b919aa135de80dcfb95a84b08c989ab2a89ee0"
 ]
 }
 }

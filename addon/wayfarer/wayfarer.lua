@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.14.0'
+addon.version = '1.14.1'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -43,6 +43,7 @@ local settings = require('settings')
 
 local S = require('core.style')
 local db = require('core.db')
+local where = require('core.where')
 local state = require('core.state')
 local window = require('ui.window')
 local tracker = require('ui.tracker')
@@ -227,6 +228,7 @@ end
 
 local function read_data()
     db.load(S.addon_path, AshitaCore:GetInstallPath())
+    where.place(db, S.addon_path, zone_name)
     db.counted = nil
     db.index_names()
     needs.learn(db.entries)
