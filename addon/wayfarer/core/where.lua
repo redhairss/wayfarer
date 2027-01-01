@@ -145,6 +145,17 @@ function W.place(db, folder, zone_name)
             if next(spots) then db.step_who[new] = spots end
         end
     end
+    -- where a step that names nobody leads, from the server's scripts: a spot, or only the area it goes on in
+    db.auto_spot = {}
+    local ok3, auto = pcall(dofile, folder .. 'cdata/spots.lua')
+    for key, l in pairs(ok3 and type(auto) == 'table' and auto or {}) do
+        local e = db.by_key[key]
+        if e and #(e.steps or {}) == l.n then
+            local t = {}
+            for i, at in pairs(l) do if i ~= 'n' and not db.step_spot[e.steps[i]] then t[e.steps[i]] = at end end
+            db.auto_spot[key] = t
+        end
+    end
     return changed, unclear
 end
 

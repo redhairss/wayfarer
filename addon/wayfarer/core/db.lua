@@ -214,14 +214,21 @@ function DB.load(addon_path, install_path)
     -- our own walkthroughs: where there is none, and fuller ones where the Journal's leave something out
     DB.step_spot = {}                                          -- a step's text -> the spot it leads to, when that has no name
     DB.fuller = {}                                             -- the keys whose Journal steps were replaced
-    for _, file in ipairs({ 'walkthroughs.lua', 'fuller.lua' }) do
+    DB.same = {}                                               -- of those: how many of the first steps stayed as they were
+    for _, file in ipairs({ 'walkthroughs.lua', 'fuller.lua', 'checked.lua' }) do
         local ok4, own = pcall(dofile, addon_path .. 'cdata' .. SEP .. file)
         if ok4 and type(own) == 'table' then
             for key, o in pairs(own.quests) do
                 local e = DB.by_key[key]
                 local none = e and (#(e.steps or {}) == 0 or (#e.steps == 1 and e.steps[1]:find('not added yet', 1, true)))
-                if e and (none or own.replace) then
-                    if own.replace then DB.fuller[key] = true end
+                for k, v in pairs(e and o.fields or {}) do     -- (the quest's own line was wrong)
+                    e[k] = v
+                    if k == 'req' then e.level = nil end
+                end
+                if e and o.closed then e.scripted = false end  -- (the server has it switched off for now: nobody can take it)
+                if e and o.fields and o.steps == nil then index(e) end
+                if e and o.steps and (none or own.replace) then
+                    if own.replace then DB.fuller[key], DB.same[key] = true, file == 'checked.lua' and o.same or nil end
                     e.steps, e.own = steps_of(o.steps), true
                     for i, s in ipairs(o.steps) do if type(s) == 'table' then DB.step_spot[e.steps[i]] = s.at end end
                     if e.src == 'server' then                  -- (the server's names have no apostrophes, its NPC may be another one)
@@ -356,6 +363,9 @@ local function mission_status(e)
         if STORY[e.area] then                                  -- one after the other: behind you or still to come
             return e.id < cur and DB.DONE or DB.LOCKED
         end
+    end
+    if e.scripted == false then                            -- (switched off on the server: nobody can take it)
+        return DB.UNKNOWN
     end
     if area and area.nation ~= nil and state.nation ~= nil and area.nation ~= state.nation then
         return DB.LOCKED

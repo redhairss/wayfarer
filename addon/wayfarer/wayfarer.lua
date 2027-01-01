@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.14.2'
+addon.version = '1.15.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -239,10 +239,16 @@ local function read_data()
 end
 
 -- ticks are kept by step number: where the steps were replaced, old ticks would sit on the wrong ones (once per character)
-local STEPS = 1
+local STEPS = 2
 local function fit_ticks()
     if cfg.steps_seen ~= STEPS and db.by_key ~= nil and next(db.fuller or {}) then
-        for key in pairs(db.fuller) do cfg.ticks[key] = nil end
+        for key in pairs(db.fuller) do
+            local same = (db.same or {})[key]
+            if cfg.steps_seen == STEPS - 1 and same == nil then same = math.huge end      -- (this time only cdata/checked.lua is new)
+            local keep = {}
+            for n in tostring(type(cfg.ticks[key]) == 'string' and cfg.ticks[key] or ''):gmatch('%d+') do if tonumber(n) <= (same or 0) then keep[#keep + 1] = n end end
+            cfg.ticks[key] = keep[1] and table.concat(keep, ',') or nil
+        end
         cfg.steps_seen = STEPS
         save_soon()
     end

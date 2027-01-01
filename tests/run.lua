@@ -265,15 +265,30 @@ do
     local function zn(id) return zones[id] end
     if jmode == 'journal' then
         local e = db.by_key['m:cop:325']
-        ok(e.steps[6]:find('Yoran-Oran in Windurst Walls (E-5)', 1, true) and not e.steps[6]:find(') at (', 1, true), 'The Road Forks: ' .. e.steps[6])
-        ok(e.steps[6]:find('Kyume-Romeh in Windurst Waters (F-10)', 1, true), 'and back to the Waters: ' .. e.steps[6])
-        ok(db.step_who[e.steps[6]].yoranoran == 239 and db.step_who[e.steps[6]].kyumeromeh == 238, 'who is where')
-        local t = guide.place_of(e, e.steps[11], zn); ok(t and t.npc == 'Yoran-Oran' and t.zone_id == 239, 'the arrow leads to the Walls: ' .. tostring(t and t.zone))
+        ok(e.steps[10]:find('Yoran-Oran in Windurst Walls (E-5)', 1, true) and not e.steps[10]:find(') at (', 1, true), 'The Road Forks: ' .. e.steps[10])
+        ok(e.steps[11]:find('Kyume-Romeh in Windurst Waters (F-10)', 1, true), 'and back to the Waters: ' .. e.steps[11])
+        for i, w in pairs({ [10] = { 'Yoran-Oran', 239 }, [11] = { 'Kyume-Romeh', 238 }, [18] = { 'Yoran-Oran', 239 } }) do
+            local t = guide.place_of(e, e.steps[i], zn); ok(t and t.npc == w[1] and t.zone_id == w[2], 'the arrow leads to the right Windurst: ' .. tostring(t and t.zone))
+        end
         for _, x in ipairs(db.entries) do for _, s in ipairs(x.steps or {}) do ok(not s:find('(%(%u%-%d+%)) at %1'), 'a square twice: ' .. s) end end
         local was = {} for _, x in ipairs(db.entries) do was[x.key] = table.concat(x.steps or {}, '|') end
         ok(W.place(db, dir .. '/', zn) == 0, 'a second time changes nothing')
         for _, x in ipairs(db.entries) do ok(was[x.key] == table.concat(x.steps or {}, '|'), 'the same: ' .. x.key) end
     end
+end
+-- cdata/spots.lua: a step that names nobody leads to its spot, or to the area the quest goes on in, never back to who gave it
+if jmode == 'journal' then
+    local guide, n, areas = require('core.guide'), 0, 0
+    for key, l in pairs(dofile(dir .. '/cdata/spots.lua')) do
+        local e = db.by_key[key]; ok(e and #e.steps == l.n, 'spots: the steps of ' .. key)
+        for i, at in pairs(l) do if i ~= 'n' and e and not db.step_spot[e.steps[i]] then
+            local t = guide.place_of(e, e.steps[i], function(id) return zones[id] end); n = n + 1
+            ok(t ~= nil and zones[at[1]] ~= nil, 'a place for ' .. key .. ' ' .. i)
+            if t and at[2] == nil then areas = areas + 1; ok(t.kind == 'zone' or t.zone_id ~= nil, 'an area for ' .. key .. ' ' .. i) end
+            if t and at[2] and t.fixed then ok(t.zone_id == at[1] and t.x == at[2] and t.y == at[3], 'the spot of ' .. key .. ' ' .. i) end
+        end end
+    end
+    ok(n > 250 and areas > 100, 'spots loaded: ' .. n .. ', areas ' .. areas)
 end
 -- our own walkthroughs: every quest is there, every step leads somewhere, every item is an item
 do
@@ -281,12 +296,13 @@ do
     for key, o in pairs(dofile(dir .. '/cdata/fuller.lua').quests) do ok(own.quests[key] == nil, 'in one file only: ' .. key); own.quests[key] = o end
     local n, steps, lost, seen = 0, 0, {}, {}
     local PLACELESS = { ['Save up'] = 1, ['Open your key items'] = 1, ['Find that item'] = 1, ['If you lose'] = 1 }
+    local shut = dofile(dir .. '/cdata/checked.lua').quests
     for key, o in pairs(own.quests) do
         local e = db.by_key[key]
         ok(e ~= nil or (jmode == 'nojournal' and (key == 'q:bastok:82' or key:sub(1, 2) == 'm:')), 'a quest for ' .. key)
         if e and e.own then
             n = n + 1
-            ok(e.scripted ~= false, key .. ' can be taken on the server')
+            ok(e.scripted ~= false or (shut[key] or {}).closed, key .. ' can be taken on the server')
             ok(e.kind == 'mission' or guide.place_of(e, nil, function(z) return zones[z] end) or e.npc == "Yve'noile", key .. ' starts somewhere: ' .. tostring(e.npc))
             if e.prereq then ok(db.by_name[db.norm(e.prereq)], key .. ' follows a quest that is there: ' .. e.prereq) end
             for i, s in ipairs(e.steps) do
@@ -304,11 +320,27 @@ do
     if jmode == 'journal' then
         local fuller = dofile(dir .. '/cdata/fuller.lua').quests
         for key in pairs(fuller) do ok(db.fuller[key] and db.by_key[key].own, 'replaced: ' .. key) end
-        ok(cfg.steps_seen == 1, 'ticks fitted at the start')
+        local checked = dofile(dir .. '/cdata/checked.lua').quests
+        for key, o in pairs(checked) do
+            local e = db.by_key[key]; ok(e and e.name == o.name, 'checked: ' .. key)
+            for k, v in pairs(o.fields or {}) do ok((e[k] or '') == v, 'checked line ' .. k .. ' of ' .. key) end
+            if o.closed then ok(e.scripted == false and db.status(e, 75) ~= db.OPEN, 'closed here: ' .. key) end
+            if o.steps then ok(e.own and #e.steps == #o.steps and o.same <= #o.steps, 'checked steps: ' .. key) end
+        end
+        ok(cfg.steps_seen == 2, 'ticks fitted at the start')
         local t0, s0 = cfg.ticks, cfg.steps_seen
         cfg.ticks, cfg.steps_seen = { ['q:jeuno:44'] = '1,2', ['q:sandoria:2'] = '1' }, 0
         onset(cfg); ok(cfg.ticks['q:jeuno:44'] == nil and cfg.ticks['q:sandoria:2'] == '1', 'old ticks of replaced steps go, others stay')
         cfg.ticks['q:jeuno:44'] = '1'; onset(cfg); ok(cfg.ticks['q:jeuno:44'] == '1', 'only once')
+        -- coming from the version before: only what was gone over now, and there the steps that stayed keep their ticks
+        for key, o in pairs(checked) do if o.steps and o.same >= 1 and o.same < #o.steps then
+            cfg.ticks, cfg.steps_seen = { [key] = '1,' .. o.same + 1, ['q:sandoria:2'] = '1' }, 1
+            onset(cfg); ok(cfg.ticks[key] == '1' and cfg.ticks['q:sandoria:2'] == '1', 'ticks of the steps that stayed: ' .. key); break
+        end end
+        for key in pairs(fuller) do if checked[key] == nil then
+            cfg.ticks, cfg.steps_seen = { [key] = '1,2' }, 1
+            onset(cfg); ok(cfg.ticks[key] == '1,2', 'replaced before, not now: ticks stay'); break
+        end end
         cfg.ticks, cfg.steps_seen = t0, s0
         ok(db.by_key['q:bastok:78'].reward ~= nil, 'the rest of the entry stays')
     end

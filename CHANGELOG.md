@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.0
+
+- Every quest and mission from the base game to Treasures of Aht Urhgan was gone over against the server's own scripts and the wiki. About 440 were corrected: missing stops, wrong people and areas, items in the wrong order, fights and waits nobody mentioned.
+- Headstone Pilgrimage is rewritten: how to reach each stone, where to stand, and how long you have to examine it again after a fight.
+- The arrow leads to far more things without a name: the ???, doors, gates and crests a step talks about. Before, one step in four gave it nothing to point at and it went back to whoever gave the quest; now it points at the area you are in the middle of, or stays quiet.
+- Waits are the real ones. Where the launcher's Short quest waits changes one, the step gives both times.
+- What is switched off on the server says so and is no longer suggested: most Assaults, the promotions after Superior Private, the Aht Urhgan missions after Passing Glory.
+- Steps are written for this server: six people for the Teamwork quests and the tours, level limits of the old battlefields, no more sparks or Unity warps.
+- The quest before, the fame, the level or the place to start was wrong or missing for about 60 quests.
+- Because steps were added, the steps you ticked by hand in a corrected quest are cleared from the first changed step on. Your progress in the game is not touched.
+
 ## 1.14.2
 
 - Fixed: in Ordelle's Caves the line to the water headstone led up a ledge you can only drop down from. It now takes you to the western entrance and through the right hole in the floor.

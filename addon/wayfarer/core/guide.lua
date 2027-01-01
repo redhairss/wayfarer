@@ -80,9 +80,15 @@ end
 
 -- a step of our own that leads to a spot without a name (a ???, a door): cdata/walkthroughs.lua
 local function spot_target(e, step, zone_name_of)
-    local p = db.step_spot and db.step_spot[step]
-    return p and { key = e.key, label = e.name, npc = p[5] or step:find('???', 1, true) and '???' or 'this spot', zone_id = p[1], zone = zone_name_of(p[1]) or '?',
+    local p = db.step_spot and db.step_spot[step] or (db.auto_spot and db.auto_spot[e.key] or {})[step]
+    return p and p[2] and { key = e.key, label = e.name, npc = p[5] or step:find('???', 1, true) and '???' or 'this spot', zone_id = p[1], zone = zone_name_of(p[1]) or '?',
                    x = p[2], y = p[3], z = p[4], kind = 'npc', why = 'step', fixed = true } or nil
+end
+
+-- a step that only says what to do: the area the quest goes on in (cdata/spots.lua)
+local function area_target(e, step, zone_name_of)
+    local p = (db.auto_spot and db.auto_spot[e.key] or {})[step]
+    return p and not p[2] and { key = e.key, label = e.name, zone_id = p[1], zone = zone_name_of(p[1]) or '?', kind = 'zone', why = 'step' } or nil
 end
 
 local function zone_in(text)
@@ -188,6 +194,8 @@ function G.resolve(e, status, ticks, ctx, zone_name_of)
         if z and z.id ~= here then
             return { key = e.key, label = e.name, zone_id = z.id, zone = z.name, kind = 'zone', why = 'step' }
         end
+        local area = z == nil and area_target(e, step, zone_name_of) or nil      -- (not back to whoever gave the quest)
+        if area and area.zone_id ~= here then return area elseif area then return nil, 'this step names no place' end
     end
     if e.npc and e.npc ~= '' then
         local t = npc_target(e.npc, 'start')
@@ -225,7 +233,7 @@ function G.place_of(e, step, zone_name_of)
         local t = npc(n.name, who[db.norm(n.name)] or z and z.id)
         if t then return t end
     end
-    return z and { key = e.key, label = e.name, zone_id = z.id, zone = z.name, kind = 'zone', why = 'step' } or nil
+    return z and { key = e.key, label = e.name, zone_id = z.id, zone = z.name, kind = 'zone', why = 'step' } or area_target(e, step, zone_name_of)
 end
 
 -- for the auto-tick: the names and the zone a step names

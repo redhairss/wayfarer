@@ -1,10 +1,11 @@
 {
-"version": "1.14.2",
+"version": "1.15.0",
 "notes": [
-"Fixed: in Ordelle's Caves the line to the water headstone led up a ledge you can only drop down from. It now takes you to the western entrance and through the right hole in the floor.",
-"Fixed: the same mistake in Quicksand Caves (back up the sandpits), West Ronfaure (Vilatroire) and Bostaunieux Oubliette (Novalmauge).",
-"New: every other step the line climbs was checked against the game's own floor. Where a step can't be proven, the line goes round it if it can, and otherwise the arrow and a chat line say so.",
-"Fixed: the steps of No Strings Attached (Puppetmaster) left out the pile of discarded materials in Arrapago Reef and the wait for the next game day."
+"Every quest and mission from the base game to Treasures of Aht Urhgan was gone over against the server's own scripts and the wiki. About 440 were corrected: missing stops, wrong people and areas, items in the wrong order, fights and waits nobody mentioned.",
+"Headstone Pilgrimage is rewritten: how to reach each stone, where to stand, and how long you have to examine it again after a fight.",
+"The arrow leads to far more things without a name: the ???, doors, gates and crests a step talks about. Before, one step in four gave it nothing to point at and it went back to whoever gave the quest; now it points at the area you are in the middle of, or stays quiet.",
+"Waits are the real ones. Where the launcher's Short quest waits changes one, the step gives both times.",
+"What is switched off on the server says so and is no longer suggested: most Assaults, the promotions after Superior Private, the Aht Urhgan missions after Passing Glory."
 ],
 "files": {
 "LICENSE": [
@@ -13,7 +14,7 @@
 ],
 "README.md": [
 9706,
-"98b7cc32565093f0f1e2b8ee3dc03ece3885a25990aff6d773c15e4693581aa6"
+"586976f32038179afdc084b5a0665febdc043d973a1415b5102cf17fe552f814"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -187,6 +188,10 @@
 13786,
 "941a33d1f9ec51ff57d15acfb3ffa642bc559d7aeedf36e6a5b41b8c05bdd424"
 ],
+"cdata/checked.lua": [
+473107,
+"80e23b27c9f42d0991714060e252acc0c0c9a001669dd51892590d210c65e94c"
+],
 "cdata/fuller.lua": [
 66186,
 "6818e4583290040a1fe440d09646875601832da94b29ac261a5f11a6d83b601c"
@@ -211,6 +216,10 @@
 491907,
 "ea0e2ec320909c9ec562e3e9f96412b45e632e7b4fd1efde03d7d5fab54bc821"
 ],
+"cdata/spots.lua": [
+14093,
+"26504a727ae03b49442693826bdedeed5a5b4d97d726013d2d9cf684cc93a69b"
+],
 "cdata/step_zones.lua": [
 70805,
 "f7850871cd2eac03717718cb7b61c7b9761c904bf0940b756de3b31885569790"
@@ -220,8 +229,8 @@
 "67b9e700a8caf9d697ce4865f48a99548c47c7b9a64f8147dfc1d7bac58da071"
 ],
 "cdata/ways_in.lua": [
-29395,
-"badb8424796ad9f81f77b7377b06afd6e00563011a03d2860f31899396201d0d"
+30620,
+"642bb28845f339aa2362506a4b668b266601c2a120cbd624d78ed4a171022a83"
 ],
 "cdata/zone_levels.lua": [
 4844,
@@ -240,8 +249,8 @@
 "3ac050c2641cc0d720f745d84867b69760822eef6d663c7a19ad3a8992162018"
 ],
 "core/db.lua": [
-20962,
-"ff6116f1f76878f1c201526ea75f0bb8a4e87b3af213fcdb1405fd91381bfbc5"
+21716,
+"9ae3b9c361c1fb5376ba95d613c58ca8a4c20965a09a58addb05e9865ffd086c"
 ],
 "core/fame.lua": [
 5494,
@@ -260,8 +269,8 @@
 "16743c2918002f2c388fea15fd3d63f40f948bbcd1e5f47d154a75a7df5a9e59"
 ],
 "core/guide.lua": [
-13739,
-"0e5d6f5250acb8c1e2f382c32c11b4cd45709537a1c4875f04502a9ba31ae0ca"
+14425,
+"a9bf1bf6ad286e2961fef003ea6b08bb10c0bc50f749e7b341a0d5e5aa90db07"
 ],
 "core/hunts.lua": [
 4031,
@@ -344,8 +353,8 @@
 "50a29636ddb8e1a9547d16721df979259e0111f9963c19337de7f4d8bd105412"
 ],
 "core/where.lua": [
-8509,
-"e079354a70c8b42628969e611bb198c1e177f752745816c4a190805305561663"
+9052,
+"aeb32603281833652c127569686a64d0eb78d06309dfbd5257cd1fa9413c9861"
 ],
 "tools/build_bridges.lua": [
 15041,
@@ -428,8 +437,8 @@
 "fcc6dde51c2f66810dc031f53a90c5f4b1385dfe107889d502c2c115b32d4970"
 ],
 "wayfarer.lua": [
-28136,
-"d6516070907688aa5626c1e577262b64ef46c67a78750cba3e3ef5997392486b"
+28573,
+"a8a129c3cfcf18a9d8268b525bdece4b111168cddb65e9d8bbc292548e9b9bc8"
 ]
 }
 }
