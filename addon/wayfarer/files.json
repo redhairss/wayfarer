@@ -1,11 +1,11 @@
 {
-"version": "1.15.0",
+"version": "1.16.0",
 "notes": [
-"Every quest and mission from the base game to Treasures of Aht Urhgan was gone over against the server's own scripts and the wiki. About 440 were corrected: missing stops, wrong people and areas, items in the wrong order, fights and waits nobody mentioned.",
-"Headstone Pilgrimage is rewritten: how to reach each stone, where to stand, and how long you have to examine it again after a fight.",
-"The arrow leads to far more things without a name: the ???, doors, gates and crests a step talks about. Before, one step in four gave it nothing to point at and it went back to whoever gave the quest; now it points at the area you are in the middle of, or stays quiet.",
-"Waits are the real ones. Where the launcher's Short quest waits changes one, the step gives both times.",
-"What is switched off on the server says so and is no longer suggested: most Assaults, the promotions after Superior Private, the Aht Urhgan missions after Passing Glory."
+"New: a CRAFTS tab. For all eight crafts it starts just above your skill, shows what goes in and what you already have, and a green dot where you can start right away. Fishing lists the fish, the bait and the waters; mining, logging, harvesting and excavation list the places and what comes up, with \"Lead me there\".",
+"New: wait clocks. When a quest says to come back the next game day, after midnight in Japan or after the conquest tally, the step and the tracker count down, and a card tells you when you can go back. Fights and errands with a time limit count down too.",
+"New: before a fight. The quest page shows the level limit, the time limit, how many people can go and what to bring, and who in your party is too low. A card says it again when you reach the place.",
+"New: \"One job, step by step\" on the UNLOCKS tab, or `/way job`: getting the job, artifact armor, weapon skill quests and level limits in order, and for Puppetmaster the frames, heads and attachments.",
+"New: \"A step is wrong?\" under every walkthrough, or `/way wrong`: copies the quest, the step and where you stand, ready to paste into Discord. Your name and notes aren't in it."
 ],
 "files": {
 "LICENSE": [
@@ -13,8 +13,8 @@
 "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
 ],
 "README.md": [
-9706,
-"586976f32038179afdc084b5a0665febdc043d973a1415b5102cf17fe552f814"
+10971,
+"4ce80f292e99a5d531b4789649bd9dc1818ab1d560916a40f2a911521995fe81"
 ],
 "assets/banners/m_assault.jpg": [
 77651,
@@ -189,8 +189,12 @@
 "941a33d1f9ec51ff57d15acfb3ffa642bc559d7aeedf36e6a5b41b8c05bdd424"
 ],
 "cdata/checked.lua": [
-473107,
-"80e23b27c9f42d0991714060e252acc0c0c9a001669dd51892590d210c65e94c"
+473255,
+"41bb4ba62beeeee6bcf47776ea06a40bebcaa4e9de6b515e4f3428814932e527"
+],
+"cdata/fights.lua": [
+7081,
+"8cfc02991eeabfea478aa350c5263bb78106b311e171322e4121813271d50db0"
 ],
 "cdata/fuller.lua": [
 66186,
@@ -200,9 +204,17 @@
 29764,
 "0c405de30867940f78f37767badd6bfa91f02662d50beaf4c28aa6fc9e78e0e4"
 ],
+"cdata/jobs.lua": [
+2431,
+"b6e24320d211b825db52bc8c28b44129d017f5179cffc9924f0244668e12aacb"
+],
 "cdata/npcs.lua": [
 28145,
 "5698b36a3c79c91db33f9d7910b999968a07f8164508874611aed13c4f1f2ced"
+],
+"cdata/recipes.lua": [
+136234,
+"5952a6fdbec7e12d9154e7d272607c925be6028ec7d5ebb133d5c2c966b1b055"
 ],
 "cdata/routes.lua": [
 133572,
@@ -213,8 +225,8 @@
 "1ffa9d5cdfdfd1aa53ff36f942f7abc0421ed2a594587f312cdf5526328e9ea3"
 ],
 "cdata/sources.lua": [
-491907,
-"ea0e2ec320909c9ec562e3e9f96412b45e632e7b4fd1efde03d7d5fab54bc821"
+508130,
+"3de2204282d51b06f01bbb697766cebcba4e3d0ec3b5d5fba9153c3692b3a832"
 ],
 "cdata/spots.lua": [
 14093,
@@ -223,6 +235,10 @@
 "cdata/step_zones.lua": [
 70805,
 "f7850871cd2eac03717718cb7b61c7b9761c904bf0940b756de3b31885569790"
+],
+"cdata/waits.lua": [
+3743,
+"dc75ddc18e8464d50bacc0ceb0e0809ff2f59d87f3edde1b71ad260937631dbd"
 ],
 "cdata/walkthroughs.lua": [
 46787,
@@ -237,8 +253,8 @@
 "67ea8b1a4be0d2c4baa37c9624612ea5598eac339eeaad97ebf799a56d74271f"
 ],
 "core/autotick.lua": [
-10837,
-"ca507b6fd6c39ef26db0864e694aa56fd559205d81e7886775789f39e0f5c18f"
+10947,
+"56fb1d8a508aca5a37790546a597c62b978c0fb51b77efd32915a76e1b8a7bd9"
 ],
 "core/bag.lua": [
 7183,
@@ -247,6 +263,10 @@
 "core/camp.lua": [
 1658,
 "3ac050c2641cc0d720f745d84867b69760822eef6d663c7a19ad3a8992162018"
+],
+"core/craft.lua": [
+6252,
+"324f59413f11aa3d275ac1c33673bf89fcb7a0ca5adbb26e57617f8201bfc5e3"
 ],
 "core/db.lua": [
 21716,
@@ -277,12 +297,12 @@
 "3c2d34ab1a9a4f307001dd149fbcad72042a8f3d2a02cdef57dbe84466a56cf8"
 ],
 "core/keep.lua": [
-2662,
-"ebf4e8387128f3627e3b892f6513ecad05fc4c1063bfdfbb6beb421707ddb3ed"
+2673,
+"a745da58e6f9bb510c141a293e8f12980bd8663ad352c3a3b2be0ec2911c7874"
 ],
 "core/link.lua": [
-3950,
-"092280055aebb752cb434149c4b01cac776c13c9e403975045d4b29a9042ea81"
+4769,
+"92f2d1cce92acd320e83e4ea073e414668c6bfb616a94458587197bbb822a1da"
 ],
 "core/miles.lua": [
 4242,
@@ -312,6 +332,14 @@
 9097,
 "f909debdef5c112568eff34897ac1606cab5b51e74f2f19c27de4e87747e3a6c"
 ],
+"core/ready.lua": [
+6042,
+"5c1d10545878e8393d1413d6778c34208e35e4816186226b1b44ace1b5286867"
+],
+"core/report.lua": [
+2657,
+"bcad579b924b91388f6ef5aac2ce50a54888dd898eb281d6cb283499b7f8e8ac"
+],
 "core/route.lua": [
 10439,
 "1d4099ac92fbf377bacfc2210cc1118688b242659559195866b62c3a10861290"
@@ -321,8 +349,8 @@
 "d8a18acb5bc3258cd6a16c3c3ed3f2fe1d6a2069263570891e856f0da4dd93db"
 ],
 "core/sources.lua": [
-6876,
-"b628bd73f67b17b5158e3cc429af78cedbc951803bfc3a702536215ffc902bc8"
+7226,
+"edd4b9ce6bfff2bc8adb73507dc971f5f58f0422d38c973da6805599aa9074a7"
 ],
 "core/state.lua": [
 6404,
@@ -348,6 +376,10 @@
 14199,
 "ef1a94217c70dbca5082bbdf09d619c2d93f96532a1f645b162a613b258b314d"
 ],
+"core/wait.lua": [
+7978,
+"6e4123dc24494b43802d76e5df4d1ba997a16cb74d674fcaa0ebd0afbe77a204"
+],
 "core/wallet.lua": [
 6161,
 "50a29636ddb8e1a9547d16721df979259e0111f9963c19337de7f4d8bd105412"
@@ -359,6 +391,10 @@
 "tools/build_bridges.lua": [
 15041,
 "686a4e7e3a3f179c722971b502f3296e27cbb373cfa67eb501e87acaaad0606e"
+],
+"tools/build_guides.py": [
+13003,
+"ea78357ec06c507a7c6f61e3264172c61935c653da8c79d38b9b56bf2accd4df"
 ],
 "tools/build_npcs.py": [
 1766,
@@ -373,8 +409,8 @@
 "fc25ef682e23f1a8555174c4e270d1e31ced92cface3fea32944c1632248dda2"
 ],
 "tools/build_sources.py": [
-11130,
-"39406aec0e866c332fa5cd5402d18962e2292de8f91797beb58fdfc81ee25bcd"
+13572,
+"ff30629ffdfb84f9fcf238684937d1250b134bf008718d1da7c52632df6131f1"
 ],
 "tools/build_step_zones.py": [
 3863,
@@ -416,29 +452,37 @@
 12715,
 "84031895bd457d4270b936c0e73d30e38d97f59f8a5ed466f35aac23f50feacb"
 ],
+"ui/craft.lua": [
+11306,
+"0f7d92dfb8157f667736563fe8cede7bfaa61f4d5ef305a395a5e464b1fb6b77"
+],
+"ui/jobs.lua": [
+10341,
+"a813fbffa9c98062a2163a4611998fba8a5ab1acaa890ec9a9c280265c97c9ca"
+],
 "ui/keys.lua": [
 4724,
 "8ed4cec44935d6cca7b27c4febc98fc71728cb91e176a20c48f264e484bd0abe"
 ],
 "ui/menu.lua": [
-4977,
-"988459539f5bb48200bba1a274ce1744eaba1d4653db25a0fb4cfbcf2d5f3021"
+5119,
+"0b8edca25d2c53982f7eab4f9b2a1ec7e28787a2d4fbfc04f05cc1252e7841f1"
 ],
 "ui/pages.lua": [
-43030,
-"132e3d0064890981cc0042508181188e43cb397ec4984196de957a533f2bc36e"
+43530,
+"e879b8f4bab1ef734f48ec70a23998760263a48c51188259b19176e590783ed5"
 ],
 "ui/tracker.lua": [
-13966,
-"12a7eed8c538bdbf1785c2837f8e98bd5cc33a52f3c2e0d340ceeb7f3b2e89a1"
+14503,
+"4670f501315d3d834debe684c42b34bc175eaf9dc9f0c6034755bc6b1897573a"
 ],
 "ui/window.lua": [
-49258,
-"fcc6dde51c2f66810dc031f53a90c5f4b1385dfe107889d502c2c115b32d4970"
+52226,
+"0922ebee2b85d8ac53ac10fbef43a13a79a901eb9b4e5fae5103beede05f4b20"
 ],
 "wayfarer.lua": [
-28573,
-"a8a129c3cfcf18a9d8268b525bdece4b111168cddb65e9d8bbc292548e9b9bc8"
+30078,
+"9386c57106b5f85e1ad06e418759a953d428bd8fd1b0d6b2a597b83b26b1f7f9"
 ]
 }
 }

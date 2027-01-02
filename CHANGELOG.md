@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0
+
+- New: a CRAFTS tab. For all eight crafts it starts just above your skill, shows what goes in and what you already have, and a green dot where you can start right away. Fishing lists the fish, the bait and the waters; mining, logging, harvesting and excavation list the places and what comes up, with "Lead me there".
+- New: wait clocks. When a quest says to come back the next game day, after midnight in Japan or after the conquest tally, the step and the tracker count down, and a card tells you when you can go back. Fights and errands with a time limit count down too.
+- New: before a fight. The quest page shows the level limit, the time limit, how many people can go and what to bring, and who in your party is too low. A card says it again when you reach the place.
+- New: "One job, step by step" on the UNLOCKS tab, or `/way job`: getting the job, artifact armor, weapon skill quests and level limits in order, and for Puppetmaster the frames, heads and attachments.
+- New: "A step is wrong?" under every walkthrough, or `/way wrong`: copies the quest, the step and where you stand, ready to paste into Discord. Your name and notes aren't in it.
+- Fixed: "Where do I get this?" listed about 1,600 shop entries that nobody sells on the server. The shops now match what the vendors and guilds really stock, and three vendors that were missing are there.
+- Fixed: the cooking quests in Mhaura (Rycharde) now say which one comes before.
+
 ## 1.15.0
 
 - Every quest and mission from the base game to Treasures of Aht Urhgan was gone over against the server's own scripts and the wiki. About 440 were corrected: missing stops, wrong people and areas, items in the wrong order, fights and waits nobody mentioned.

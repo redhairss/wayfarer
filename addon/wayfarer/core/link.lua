@@ -5,10 +5,14 @@ Mistglass's maps and Wayfarer, when both are loaded: Mistglass asks to be led to
 
   from Mistglass   'go'    { name = the quest, places = { { zone, x, y, height, what }, ... } }   the nearest of them by the way there
                    'stop'  ends that
+                   'keep?' asks for what you carry that a quest still wants (and to be told when it changes)
   to Mistglass     'way'   { on, name, quest, zone, here, steps = { { zone, kind, name }, ... }, points = { x, y, height, ... }, why }
+                   'keep'  { items = { { item number, its name, a quest, how many more quests }, ... } }
 ]]
 local go = require('core.go')
 local route = require('core.route')
+local keep = require('core.keep')
+local bag = require('core.bag')
 local graph = require('core.graph')
 local V = rawget(_G, 'vana')
 local L = { win = nil }
@@ -33,7 +37,9 @@ end
 local function number(v) return type(v) == 'number' and v == v and math.abs(v) < 1e5 end
 function L.hear(e)
     if e.from ~= 'mistglass' or L.win == nil then return end
-    if e.topic == 'stop' then
+    if e.topic == 'keep?' then
+        L.keep, L.kept = true, nil
+    elseif e.topic == 'stop' then
         L.win.go(nil); sent = nil
     elseif e.topic == 'go' and type(e.data) == 'table' and type(e.data.places) == 'table' then
         local ok = {}
@@ -61,10 +67,22 @@ function L.way(t, ctx)
     return out
 end
 
+-- one row for each item number with that name
+function L.keep_list()
+    local out = {}
+    for _, r in ipairs(keep.list) do
+        for _, id in ipairs((bag.names[r.plain] or {}).ids or {}) do
+            if bag.have_id(id) > 0 then out[#out + 1] = { id, r.name, r.quests[1].name, #r.quests - 1 } end
+        end
+    end
+    return { items = out }
+end
+
 -- each frame. `quiet`: one of Mistglass's screens is open and the arrow isn't drawn, but the way is still looked for
 function L.frame(quiet)
     if V == nil or type(V.addons) ~= 'table' or L.win == nil then return end
     local ctx, t = L.win.ctx, L.target and L.target() or nil
+    if L.keep and keep.at ~= nil and L.kept ~= keep.list then L.kept = keep.list; send('keep', L.keep_list()) end
     if quiet and go.on and L.win.cfg.guide_on then
         t = go.on
         pcall(route.update, t, ctx)

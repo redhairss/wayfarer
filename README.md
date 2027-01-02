@@ -11,6 +11,11 @@ A quest and mission journal: what you've done, what you're on, what you can take
 - **Go to anyone**: `/way go` and a name leads you to any NPC, zone or monster, no quest needed.
 - **Run**: puts the stops of all your pinned quests in one short trip and lists the items to bring. Follow it with the arrow.
 - **Works with a controller**: the whole window, with a keyboard on the screen for the search and your notes (see Controller).
+- **Crafts**: what to make next at your skill in all eight crafts, what goes in and whether you have it, which fish to catch with which bait, and where to mine, log, harvest and excavate, with "Lead me there".
+- **One job, step by step** (UNLOCKS tab): everything a job has to do in order: getting it, artifact armor, weapon skill quests, level limits, and the automaton for Puppetmaster.
+- **Wait clocks**: when a quest says to come back later, the step counts down and a card tells you when it's time.
+- **Before a fight**: level limit, time limit, how many people and what to bring, and who in your party is too low.
+- **A step is wrong?** One click under the walkthrough copies the quest, the step and where you stand, ready to paste into Discord.
 - **Unlocks**: jobs, level limits, travel, bags, avatars and artifact armor, and what's left for each. Kept per character.
 - **Progress**: how far you are with each city and expansion, your fame, and what you finished lately.
 - **Currency and Stats**: your coins, marks and points, and your character in numbers with milestone cards. These two tabs need extra files on the server that aren't released yet (see Known limits).
@@ -28,7 +33,7 @@ A quest and mission journal: what you've done, what you're on, what you can take
 
 ## Install
 
-Download `wayfarer-1.15.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
+Download `wayfarer-1.16.0.zip` from the [latest release](https://github.com/redhairss/wayfarer/releases/latest) and unzip it into `Ashita/addons`, so you have `Ashita/addons/wayfarer/wayfarer.lua`. In game: `/addon load wayfarer`. Then press Ctrl+J or type `/way`. 
 To load it every time, close the launcher, open `config.json` in the XI Forever Offline folder and add this line (if `vanacore_extra` is already there, add the text to its list):
 
 ```json
@@ -83,6 +88,9 @@ Versions before 1.5.0 can't do this yet: install 1.5.0 from the zip once.
 | `/way hunt <words>` | find a notorious monster you call with an item, by its name, anything it drops or its zone |
 | `/way where <item>` | who sells an item, what drops it, where it's found |
 | `/way go <name>` | the arrow to anyone, any zone or any monster; `/way go` alone stops |
+| `/way craft <words>` | what you can make, catch or gather; with words, finds a recipe by its name or what goes in |
+| `/way job` | everything your job has to do, in order |
+| `/way wrong` | copies the step you're on and where you stand, to report it |
 | `/way keep` | what you carry that a quest still wants |
 | `/way run` | plan your pinned quests as one trip and follow it; again to stop |
 | `/way tracker`, `/way alerts`, `/way guide`, `/way autotick` | turn a part on or off |
@@ -104,6 +112,7 @@ Most of these are on the SETTINGS tab as well.
 - Door puzzles and lifts aren't on the walking map. There the arrow points straight at the exit and there's no line.
 - A step's items and monsters are read from the walkthrough's words. When a step is unclear it isn't ticked for you, and you can always tick or untick it yourself.
 - Travel times in a run are estimates.
+- A wait clock starts when the step before it is ticked. If that happened while Wayfarer was off, there's no clock. It reads the launcher's Short quest waits only when the server is on the same PC; otherwise it counts the long wait and says it may be sooner.
 - Where items come from is read from the standard server's files (XI Forever 0.5.10). A server with its own shops or drops can differ, and items only a quest, chest or event gives aren't listed.
 - With Mistglass 0.9.3 or older, Wayfarer's tracker and arrow stay on screen while Mistglass's equipment screen is open.
 - Quest data was made from XI Forever 0.5.7. A later update may add quests it doesn't know.

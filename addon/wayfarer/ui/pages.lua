@@ -1,7 +1,7 @@
 --[[
 Wayfarer - ui/pages.lua
 The window's full-width pages: RUN (your pinned quests as one trip, and the shopping list), HUNTS, UNLOCKS, PROGRESS,
-CURRENCY and STATS.
+CURRENCY and STATS. CRAFTS is in ui/craft.lua, the page of one job in ui/jobs.lua.
 ]]
 local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
 local S = require('core.style')
@@ -61,6 +61,8 @@ local function star(dl, x, y, r, c)
     end
     for i = 0, 9 do dl:AddTriangleFilled({ x, y }, p[i], p[(i + 1) % 10], c) end
 end
+
+P.H = { text = text, small = small, title = title, wrapped = wrapped, row = row, put = put, fit = fit }      -- (ui/craft.lua and ui/jobs.lua draw the same way)
 
 -----------------------------------
 -- the shopping list
@@ -366,11 +368,14 @@ function P.unlocks(win, w, h)
     local cfg = win.cfg
     local x, y = imgui.GetCursorScreenPos()
     local dl = imgui.GetWindowDrawList()
-    local pages = P.unlock_pages(win)
+    local pages, jobs = {}, require('ui.jobs')
+    local one = jobs.look(win)
+    pages[1] = { key = 'job', name = 'One job, step by step', done = one.done, total = one.all, draw = jobs.draw }
+    for _, p in ipairs(P.unlock_pages(win)) do pages[#pages + 1] = p end
     S.child('##way_unl_left', { 236, h })
     local d1 = imgui.GetWindowDrawList()
     title(win.ctx.name and (win.ctx.name .. "'s unlocks") or 'Unlocks')
-    local shown = pages[1]
+    local shown = pages[2]
     for _, p in ipairs(pages) do
         if p.key == cfg.unlock_page then shown = p end
     end
@@ -388,6 +393,7 @@ function P.unlocks(win, w, h)
     imgui.SetCursorScreenPos({ x + 256, y })
     S.child('##way_unl_right', { w - 256, h })
     local d2 = imgui.GetWindowDrawList()
+    if shown.draw then shown.draw(win, d2) end
     for i, r in ipairs(shown.items or {}) do
         local rx, ry, rw, hit = row(d2, '##way_unl_i' .. i, 44)
         S.dot(d2, rx + 14, ry + 15, r.status)

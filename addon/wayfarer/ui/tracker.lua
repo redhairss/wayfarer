@@ -10,6 +10,7 @@ local imgui = require('imgui')
 local S = require('core.style')
 local db = require('core.db')
 local menu = require('ui.menu')
+local wait = require('core.wait')
 
 -- point at a name: the step you are on and the next few
 local function peek(win, e, s)
@@ -245,6 +246,14 @@ function T.draw(win)
                     imgui.PushStyleColor(ImGuiCol_Text, S.C.faint)
                     local nxt = e.kind == 'mission' and #(e.steps or {}) == 0 and db.next_with_steps(e)
                     imgui.TextUnformatted(nxt and S.fit('Leads to: ' .. nxt.name, w - 50 - ins) or (e.steps and #e.steps > 0) and 'Every step ticked' or (e.zone and e.zone ~= '') and (e.npc and (e.npc .. ', ' .. e.zone) or e.zone) or 'No steps listed')
+                    imgui.PopStyleColor(1)
+                end
+                local wl, wc = nil, nil
+                if s ~= 'done' then wl, wc = wait.line(e) end
+                if wl then                                     -- (also while only the names show: it is a clock)
+                    imgui.SetCursorScreenPos({ rx + 16, select(2, imgui.GetCursorScreenPos()) })
+                    imgui.PushStyleColor(ImGuiCol_Text, wc)
+                    imgui.TextUnformatted(S.fit(wl, w - 50 - ins))
                     imgui.PopStyleColor(1)
                 end
                 if cfg.notes[key] and s ~= 'done' and not small then

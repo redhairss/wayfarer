@@ -42,10 +42,10 @@ AshitaCore = {
     GetResourceManager = function() return { GetItemById = function(_, id) local n = gamenames.items[id]; return n and { Name = { n }, LogNameSingular = { gamenames.long[id] } } or nil end,
         GetString = function(_, t, id) if t == 'keyitems.names' then return gamenames.keys[id] end return zones[id] or '' end } end,
     GetMemoryManager = function() return {
-        GetParty = function() return { GetMemberZone = function() return G.zone end, GetMemberTargetIndex = function() return 1 end,
-            GetMemberIsActive = function(_, i) return i == 0 and 1 or 0 end, GetMemberServerId = function(_, i) return i == 0 and 4242 or 0 end, GetMemberName = function() return G.name end } end,
+        GetParty = function() return { GetMemberZone = function(_, i) return (i or 0) > 0 and G.party and G.party[i] and G.party[i].zone or G.zone end, GetMemberMainJobLevel = function(_, i) return i == 0 and G.level or G.party[i].level end, GetMemberTargetIndex = function() return 1 end,
+            GetMemberIsActive = function(_, i) return (i == 0 or G.party and G.party[i]) and 1 or 0 end, GetMemberServerId = function(_, i) return i == 0 and 4242 or 0 end, GetMemberName = function(_, i) return (i or 0) > 0 and G.party[i].name or G.name end } end,
         GetPlayer = function() return { GetMainJobLevel = function() return G.level end, GetMainJob = function() return G.job end, GetSubJob = function() return G.sub end,
-            GetSubJobLevel = function() return G.sublevel end, GetJobLevel = function(_, i) return G.jobs[i] or 0 end, HasKeyItem = function(_, i) return G.keys[i] == true end, HasSpell = function(_, i) return G.spells[i] == true end } end,
+            GetSubJobLevel = function() return G.sublevel end, GetJobLevel = function(_, i) return G.jobs[i] or 0 end, GetCraftSkill = function(_, i) local v = (G.crafts or {})[i] or 0; return { GetSkill = function() return v end, IsCapped = function() return v == 60 end } end, HasKeyItem = function(_, i) return G.keys[i] == true end, HasSpell = function(_, i) return G.spells[i] == true end } end,
         GetInventory = function() local function box(c) return c == 0 and G.bag or c == 1 and G.safe or {} end
             return { GetContainerCountMax = function(_, c) return c <= 1 and 80 or 0 end, GetContainerItem = function(_, c, s) local i = box(c)[s]; return { Id = i and i[1] or 0, Count = i and i[2] or 0 } end } end, GetEntity = function() return ent end } end }
 local onset
@@ -220,7 +220,7 @@ local bl = {} for k in pairs(bad) do bl[#bl + 1] = k end table.sort(bl)
 realprint('zones not known by the game\'s names: ' .. #bl .. '  ' .. table.concat(bl, ' | '):sub(1, 700))
 -- every tab, every entry
 cmd('/way'); ok(win.open[1], '/way opens')
-cfg.wallet_on = true; for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
+cfg.wallet_on = true; for _, t in ipairs({ 'overview', 'missions', 'quests', 'here', 'run', 'hunts', 'crafts', 'unlocks', 'progress', 'currency', 'stats', 'settings' }) do frame('##way_tab_' .. t); ok(cfg.tab == t, 'tab ' .. t); if ids['##way_f_all'] then for _, f in ipairs({ 'all', 'active', 'open', 'done', 'locked' }) do frame('##way_f_' .. f) end frame('##way_f_all') end end
 cfg.wallet_on = false; require('core.wallet').reset(); require('core.stats').reset(); cfg.all_eras = true
 for _, e in ipairs(db.entries) do win.select(e.key); if #e.name > 30 or e.id == nil or (_ % 9 == 0) then frame() end end
 for _, e in ipairs(db.entries) do if e.steps and _ % 5 == 0 then cfg.guide_key, cfg.guide_on = e.key, true; frame() end end
@@ -707,7 +707,7 @@ do
         cfg.pins, cfg.guide_key = { a.key, 'q:sandoria:3' }, a.key; win.finished(a); ok(cfg.pins[1] == b.key and #cfg.pins == 2 and cfg.guide_key == b.key, 'the next mission takes its place'); db.status = real
         db.status = function(x, l) if x == b then return 'locked' end return real(x, l) end; cfg.pins = { a.key }; win.finished(a); ok(#cfg.pins == 0, 'not one you cannot take yet'); db.status = real
     end
-    s0 = #said; cmd('/way help'); ok(#said == s0 + 9 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 10]:find('There is no /way hlep', 1, true), 'a word it does not know')
+    s0 = #said; cmd('/way help'); ok(#said == s0 + 11 and not said[s0 + 1]:find('There is no', 1, true), 'help'); cmd('/way hlep'); ok(said[s0 + 12]:find('There is no /way hlep', 1, true), 'a word it does not know')
     cfg.pins, cfg.guide_key, cfg.guide_on, cfg.kills, cfg.tab, cfg.selected = {}, '', false, {}, 'overview', ''; frame(); ok(has('Go there') and has('Ctrl+J or /way'), 'the short how-to')
 end
 -- dragging, notes, the quick trip
@@ -810,6 +810,23 @@ if drawf then
         elseif what == 'hunts' then cfg.tab, cfg.hunt_sel = 'hunts', 'Kirin'; frame(); frame(); vana = vana or {}; vana.game = { item = function() return { level = 75, jobs = 0x7E, flags = 0xC000, description = 'DEF:52 HP+30 STR+10 DEX+10\nEvasion skill +10\nEnhances "Double Attack" effect' } end }; pad.jump('^##way_drop_' .. require('core.hunts').by_name.Kirin.drops[1][2] .. '$'); frame(); frame(); frame(nil, 0.3)
         elseif what == 'settings' then cfg.tab = 'settings'; frame(); frame(); pad.jump('way_set_tracker_fight'); frame(); frame()
         elseif what == 'run' then cfg.tab = 'run'; for _ = 1, 200 do frame(nil, 0.1) end end
+    elseif SCENE == '116' then                    -- 1.16.0: WHAT = craft | find | fish | mine | job | pup | fight | wait | cards | twelve
+        local what, b, al = os.getenv('WHAT'), require('core.bag'), require('ui.alerts'); for _ = 1, 60 do frame(nil, 0.2) end
+        G.crafts = { [0] = 12, [1] = 8, [2] = 23, [3] = 0, [4] = 31, [5] = 5, [6] = 0, [7] = 14, [8] = 60 }; G.jobs = { 40, 12, 0, 0, 30, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22 }
+        G.bag, G.safe = { { 4096, 12 }, { 649, 6 }, { 651, 2 }, { 661, 1 } }, { { 642, 9 } }; b.update(true); win.changed(); win.search[1] = ''
+        local C, U = require('core.craft'), require('ui.craft')
+        if what == 'craft' then cfg.tab, cfg.craft = 'crafts', 2; frame(); U.sel = C.list(2, 24, 33)[3]
+        elseif what == 'find' then cfg.tab, win.search[1] = 'crafts', 'iron'; frame(); U.sel = C.find('iron')[2]
+        elseif what == 'fish' then cfg.tab, cfg.craft = 'crafts', 9; U.sel = C.list(9, 13, 22)[2]
+        elseif what == 'mine' then cfg.tab, cfg.craft = 'crafts', 13; U.sel = C.zones(13)[2]
+        elseif what == 'job' then G.job = 5; cfg.tab, cfg.unlock_page = 'unlocks', 'job'; frame()
+        elseif what == 'pup' then G.job = 18; cfg.tab, cfg.unlock_page = 'unlocks', 'job'; SCROLL['##way_unl_right'] = 330; frame()
+        elseif what == 'twelve' then cfg.tab, cfg.wallet_on, cfg.win_w, S.placed.main = 'crafts', true, 1000, nil; frame()
+        else missions(2, 8, 65535, 118); log(0x70, { 92 }); log(0xB0, {}); G.level = 40; G.party = { [1] = { name = 'Ayame', level = 30 }, [2] = { name = 'Volker', level = 19 } }; cfg.pins = { 'q:jeuno:92', 'm:windurst:8' }
+            cfg.ticks['q:jeuno:92'] = '1,2,3,4,5'; win.set_tick('q:jeuno:92', 6, true); frame()
+            if what == 'fight' then win.select('m:windurst:8') elseif what == 'wait' then win.select('q:jeuno:92'); SCROLL['##way_sheet'] = 260
+            else win.open[1] = false; G.zone = 230; frame(nil, 10); G.zone = require('core.ready').of(db.by_key['m:windurst:8'])[1].zone; for _ = 1, 5 do frame(nil, 1.5) end; al.card('THE WAIT IS OVER', S.C.done, { { key = 'q:jeuno:92', text = 'Chocobo on the Loose!' } }) end end
+        frame(); frame()
     elseif os.getenv('TAB') == 'settings' then cfg.tab = 'settings' else local k = os.getenv('PAGE_OF') or 'q:sandoria:2'; win.select(k); cfg.area_quests = k:match(':(%a+):') end
     draw_on = true; frame(); drawf:close()
 end
@@ -931,7 +948,7 @@ if not drawfile then                              -- 1.13.0: the controller
     local here = at(); frame(nil, 1); frame(nil, 1); ok(at() == here, 'let go: it stops')
     d('up', true); for _ = 1, 400 do frame(nil, 0.05) end; d('up', false); frame(); ok(SCROLL['##way_list_scroll'] == 0, 'and all the way up: ' .. tostring(SCROLL['##way_list_scroll']))
     -- pages
-    tap('r1'); ok(cfg.tab == 'here', 'R1: the next page'); tap('l1'); tap('l1'); ok(cfg.tab == 'missions', 'L1: the one before'); for _ = 1, 9 do tap('r1') end; ok(cfg.tab == 'missions', 'all the way round')
+    tap('r1'); ok(cfg.tab == 'here', 'R1: the next page'); tap('l1'); tap('l1'); ok(cfg.tab == 'missions', 'L1: the one before'); for _ = 1, 10 do tap('r1') end; ok(cfg.tab == 'missions', 'all the way round')
     -- L2 or R2 held: macros
     d('l2', true); ok(not d('cross', true) and not d('cross', false) and not d('left', true) and not d('left', false), 'L2 held: the game (or the cross hotbar) has the buttons'); d('l2', false); x(16, 200); ok(not x(12, 1) and not x(12, 0), 'an XInput trigger too'); x(16, 0)
     local e = { button = 49, state = 128, blocked = true }; local p0 = #said; handlers.dinput_button(e); d('cross', false); frame(); ok(win.open[1], 'a press another add-on took is not ours')
@@ -1035,6 +1052,102 @@ if not drawfile then                              -- hidden during cutscenes, wh
     ok(AL.count() >= 1, 'the card waited')
     ST = 0; texts = {}; frame(nil, 0.1); ok(#texts == 0, 'a moment longer: another scene may follow'); frame(nil, 0.6); frame(nil, 0.3); ok(#texts > 5, 'back')
     ok(has('COMPLETE'), 'and the card shows now'); cfg.tab = 'settings'; frame(); frame('Hide during cutscenes##way_set_hide_scenes'); ok(cfg.hide_scenes == false, 'its switch in SETTINGS')
+end
+if not drawfile then                              -- 1.16.0: wait clocks, the fight check, one job, crafts, a wrong step, the keep list for Mistglass
+    local wait, ready, craft, report, bag, AL, menu = require('core.wait'), require('core.ready'), require('core.craft'), require('core.report'), require('core.bag'), require('ui.alerts'), require('ui.menu')
+    local cfg = win.cfg; local realtime, NOW = os.time, 1798800000; os.time = function(t) return t and realtime(t) or NOW end
+    local function pass(s) NOW = NOW + s; for _ = 1, 3 do frame(nil, 1.1) end end
+    cfg.pins, cfg.ticks, cfg.waits, cfg.hidden, cfg.alerts_on, cfg.hunt, cfg.run_on, cfg.autotick, G.party = {}, {}, {}, {}, true, '', false, true, nil; win.search[1] = ''
+    -- the table: every quest is there, every step too, and the step it ends at speaks of it
+    local n = 0
+    for key, l in pairs(wait.all()) do
+        local e = db.by_key[key]; ok(e ~= nil or jmode == 'nojournal', 'a quest for the wait ' .. key)
+        for _, w in ipairs(l) do n = n + 1
+            ok(({ day = 1, jst = 1, tally = 1, secs = 1, limit = 1 })[w[3]] and w[1] < w[2] and w[4] > 0, 'the wait of ' .. key)
+            if e and jmode == 'journal' then ok(w[2] <= #e.steps, 'its step is there: ' .. key)
+                if w[1] == 0 then ok(e.kind == 'mission' and wait.before(e) or db.by_name[e.nprereq or ''], 'what comes before ' .. key) end end
+        end
+    end
+    ok(n > 65, 'waits: ' .. n)
+    -- the times
+    local day = 3456; local function at(y, m, d, h) return realtime({ year = y, month = m, day = d, hour = h or 0, isdst = false }) end
+    local z = 1009810800 + 9000 * day
+    ok(wait.ends({ 1, 2, 'day', 1 }, z + 100) == z + day and wait.ends({ 1, 2, 'day', 8 }, z + day - 1) == z + 8 * day, 'the next game day, and the eighth')
+    local utc0 = 1798761600                         -- 2027-01-01 00:00 UTC, a Friday: 09:00 in Japan
+    ok(wait.ends({ 1, 2, 'jst', 1 }, utc0) == utc0 + 15 * 3600 and wait.ends({ 1, 2, 'jst', 1 }, utc0 + 15 * 3600) == utc0 + 39 * 3600, 'midnight in Japan')
+    ok(wait.ends({ 1, 2, 'tally', 1 }, utc0) == utc0 + 3 * 86400 - 9 * 3600, 'the tally: Sunday night in Japan'); ok(wait.ends({ 1, 2, 'tally', 1 }, utc0 + 3 * 86400 - 9 * 3600) == utc0 + 10 * 86400 - 9 * 3600, 'and the one after')
+    local a, b = wait.ends({ 1, 2, 'jst', 1, 60 }, utc0, true); ok(a == utc0 + 60 and not b, 'short'); a, b = wait.ends({ 1, 2, 'jst', 1, 60 }, utc0, nil); ok(a == utc0 + 15 * 3600 and b, 'not known: the long one, and it may be sooner')
+    ok(wait.ends({ 1, 2, 'jst', 1, 3600 }, utc0 + 15 * 3600 - 30, true) == utc0 + 15 * 3600, 'never longer than the long one')
+    ok(type(wait.short()) == 'boolean', 'the launcher\'s switch is read: ' .. tostring(wait.short()))
+    ok(wait.clock(59) == '0:59 min' and wait.clock(3700) == '1:01 h' and wait.clock(90000) == '1 d 1 h', 'clocks')
+    if jmode == 'journal' then
+        -- a wait inside a quest: begins with its tick, shows, holds the early talk, a card, and ends
+        local K = 'q:jeuno:92'; missions(2, 65535, 65535, 118); log(0x70, { 92 }); log(0xB0, {}); frame(nil, 20); frame(nil, 20)
+        cfg.ticks[K], cfg.pins = '1,2,3,4,5', { K }; win.set_tick(K, 6, true); local r = wait.of(db.by_key[K]); ok(r and r.left > 0 and r.left <= day and r.step == 7, 'begun')
+        frame(); ok(has('Ready in '), 'the tracker counts'); win.select(K); frame(); ok(has('Ready in '), 'and the sheet')
+        ok(wait.holds(db.by_key[K], 7) and not wait.holds(db.by_key[K], 8), 'holds its own step only')
+        local cards = AL.count(); pass(r.left - 5); ok(wait.of(db.by_key[K]).left <= 5, 'nearly'); pass(6); local c, t = AL.count(); ok(t == 'THE WAIT IS OVER', 'a card: ' .. tostring(t)); ok(has('The wait is over'), 'said in the sheet')
+        pass(5); local _, t2, k2 = AL.count(); ok(k2 == 1, 'once'); win.set_tick(K, 7, true); ok(cfg.waits[K] == nil, 'gone with the step')
+        win.set_tick(K, 7, false); win.set_tick(K, 6, false); win.set_tick(K, 6, true); ok(cfg.waits[K], 'again'); win.set_tick(K, 6, false); ok(cfg.waits[K] == nil, 'a tick taken away: no wait')
+        -- a step that is only the wait ticks itself
+        local O = 'q:other:105'; log(0xC8 - 0x68, {}); cfg.ticks[O] = '1,2'; win.set_tick(O, 3, true); ok(cfg.waits[O], 'the demon pen'); pass(90000); ok(cfg.ticks[O] == '1,2,3,4', 'only a wait: ticked ' .. tostring(cfg.ticks[O]))
+        -- the quest before it is finished
+        cfg.waits = {}; win.finished(db.by_key['q:other:3']); ok(cfg.waits['q:other:4'] and wait.of(db.by_key['q:other:4']).left > 8 * day - 1, 'Valgeir done: Expertise waits'); ok(cfg.waits['q:other:5'] == nil, 'not the one after')
+        cfg.waits = {}; win.finished(wait.before(db.by_key['m:toau:5'])); ok(cfg.waits['m:toau:5'], 'missions too')
+        -- a time to do it in
+        cfg.waits = {}; cfg.ticks['m:zilart:10'] = '1,2,3,4'; win.set_tick('m:zilart:10', 5, true); local l = wait.line(db.by_key['m:zilart:10']); ok(l and l:find('Time left: 15:00', 1, true), 'fifteen minutes: ' .. tostring(l))
+        NOW = NOW + 901; ok(wait.line(db.by_key['m:zilart:10']):find('Time is up', 1, true), 'and up'); cfg.waits = {}
+        -- the trial of Windurst: a window of one game hour
+        cfg.ticks['m:windurst:4'] = '1'; win.set_tick('m:windurst:4', 2, true); NOW = NOW + 3313; ok(wait.line(db.by_key['m:windurst:4']):find('Go back now: 2:', 1, true), 'go back now: ' .. wait.line(db.by_key['m:windurst:4'])); cfg.waits = {}
+        cfg.waits.nonsense, cfg.waits[K] = 'x', 'broken'; pass(1); ok(cfg.waits.nonsense == nil and cfg.waits[K] == nil or cfg.waits[K] == nil, 'what it cannot read is dropped')
+        -- a wrong step
+        local clip; I.SetClipboardText = function(t) clip = t end; cfg.ticks[K], cfg.notes[K], G.zone, G.x, G.y, G.z = '1,2', 'my secret', 244, 12.4, -33.6, 2; frame(); win.select(K); frame('##way_wrong')
+        ok(clip and clip:find('Wayfarer 1.16.0', 1, true) and clip:find('(' .. K .. ')', 1, true) and clip:find('Step 3 of ', 1, true) and clip:find('Upper Jeuno (12, -34, height 2)', 1, true), 'copied: ' .. tostring(clip))
+        ok(not clip:find('Tester', 1, true) and not clip:find('secret', 1, true), 'nothing about you'); ok(said[#said]:find('Copied', 1, true), 'and says so')
+        clip = nil; cmd('/way wrong'); ok(clip ~= nil, '/way wrong'); I.SetClipboardText = nil; cmd('/way wrong'); ok(said[#said]:find('no clipboard', 1, true), 'without a clipboard'); cfg.notes[K] = nil
+    end
+    -- fights
+    local nf = 0; for key, l in pairs(ready.all()) do nf = nf + 1; if jmode == 'journal' then ok(db.by_key[key], 'a quest for the fight ' .. key) end
+        for _, f in ipairs(l) do ok(zones[f.zone] and f.most and ready.rules(f) ~= '', 'the fight of ' .. key); for _, x in ipairs(ready.needs(f)) do ok(x.name ~= '?' and not x.name:find('%?'), 'its things have names: ' .. key .. ' ' .. x.name) end end end
+    ok(nf > 70, 'fights: ' .. nf)
+    if jmode == 'journal' then
+        local F = 'm:sandoria:14'; local f = ready.of(db.by_key['m:windurst:8'], 1)[1]
+        ok(ready.rules(f) == 'Level limit 25, up to 6 people, 15 minutes', ready.rules(f))
+        G.level, G.zone = 40, f.zone; G.party = { [1] = { name = 'Ayame', level = 30 }, [2] = { name = 'Volker', level = 19 }, [3] = { name = 'Zeid', level = 12, zone = 1 } }; frame()
+        local p = ready.party_line(f, 40); ok(p == 'Below the level limit: Volker (19)', 'who is too low: ' .. tostring(p))
+        ok(ready.party_line({ most = 6 }, 40) == 'Well below your level: Ayame (30), Volker (19)', 'without a limit'); ok(ready.party_line({ most = 1 }, 40):find('stays outside', 1, true), 'alone')
+        missions(2, 8, 65535, 118); win.select('m:windurst:8'); frame(); ok(has('THE FIGHT') and has('Level limit 25'), 'in the sheet')
+        G.zone = 230; frame(nil, 10); G.zone = f.zone; cfg.alerts_on = true; for _ = 1, 5 do frame(nil, 2) end; local _, t, k = AL.count(); ok(t == 'BEFORE THE FIGHT' and k == 3, 'a card as you enter: ' .. tostring(t) .. ' ' .. tostring(k))
+        ok(#ready.of(db.by_key['q:jeuno:132'], 2) == 1 and #ready.of(db.by_key['q:jeuno:132'], 99) == 0, 'a fight for your job only')
+        G.party, G.level = nil, 75
+    end
+    -- crafts
+    local D = craft.data(); G.crafts = { [0] = 12, [1] = 0, [2] = 23, [8] = 60 }
+    for c = 1, 8 do ok(#D.craft[c] > 200, 'recipes of ' .. craft.CRAFTS[c].name); for _, r in ipairs(D.craft[c]) do ok(r.level and r.id and r.crystal >= 4096 and r.crystal <= 4240 and #r.items > 0, 'a whole recipe ' .. c .. ' ' .. r.n) end end
+    for _, f in ipairs(D.fish) do ok(#f.baits > 0 and #f.zones > 0, 'a whole fish ' .. f.n) end
+    ok(#D.gather == 4 and #craft.zones(13) > 3, 'gathering'); ok(craft.skill(2) == 23 and select(2, craft.skill(8)) and craft.skill(10) == nil, 'your skills')
+    cmd('/way craft'); ok(cfg.tab == 'crafts', '/way craft'); frame(); ok(next(NOEND) == nil, 'the list ends well'); frame('##way_cr_Smithing'); frame(); ok(cfg.craft == 2 and has('Level 24 to 33'), 'from your skill on')
+    local r = craft.list(2, 24, 33)[1]; frame('##way_cr_r_2_' .. r.n); frame(); ok(require('ui.craft').sel == r and has('What goes in') or has('WHAT GOES IN'), 'a recipe opens')
+    frame('##way_cr_more'); frame(); ok(has('Level 34 to 43'), 'further'); frame('##way_cr_less'); frame('##way_cr_less'); frame(); ok(has('Level 14 to 23'), 'back'); frame('##way_cr_mine'); frame(); ok(has('Level 24 to 33'), 'my skill')
+    frame('##way_cr_item_1'); ok(menu.on and menu.on.title:find('Where to get', 1, true), 'an ingredient: where'); menu.close()
+    for _, k in ipairs(craft.CRAFTS) do frame('##way_cr_' .. k.name); frame(); for id in pairs(ids) do if id:find('^##way_cr_r_') then frame(id); frame(); ok(next(NOEND) == nil, 'the sheet ends well: ' .. k.name); break end end end
+    frame('##way_cr_Mining'); frame('##way_cr_r_13_1'); frame('##way_cr_go'); ok(require('core.go').on and require('core.go').on.kind == 'zone', 'led to a mine'); win.go(nil)
+    G.bag = { { D.craft[1][1].crystal, 5 } }; for _, i in ipairs(D.craft[1][1].items) do G.bag[#G.bag + 1] = { i[1], i[2] } end; bag.update(true); ok(craft.ready(D.craft[1][1]), 'you can make it'); G.bag = { { 4370, 1 } }; bag.update(true); ok(not craft.ready(D.craft[1][1]), 'now you cannot')
+    win.search[1] = 'bronze'; frame(); ok(has('Bronze Ingot'), 'search'); win.search[1] = 'zzzz'; frame(); ok(next(NOEND) == nil); win.search[1] = ''
+    local t0 = realclock(); craft.find('a', 60, win.zone_name); ok(realclock() - t0 < 0.15, 'a wide search is quick: ' .. (realclock() - t0))
+    local src = require('core.sources'); local craftable; for _, row in ipairs(src.of(648, 230, win.zone_name)) do craftable = craftable or row.craft end
+    if craftable then win.where(648, 'Copper Ingot'); for _, row in ipairs(menu.on.rows) do if row[4] == 'Open' then row[2]() break end end; ok(cfg.tab == 'crafts' and require('ui.craft').sel.id == 648, 'from where to get it to the recipe'); menu.close(); frame() else ok(false, 'copper ingots are crafted') end
+    local unknown = 0; for c = 1, 8 do for _, x in ipairs(D.craft[c]) do if craft.name(x.id):find('^Item ') then unknown = unknown + 1 end end end; ok(unknown == 0, 'every result has a name, without: ' .. unknown)
+    -- one job
+    local J = require('ui.jobs'); cmd('/way job'); ok(cfg.tab == 'unlocks' and cfg.unlock_page == 'job', '/way job'); frame()
+    for j = 1, 22 do J.job = j; frame(); ok(next(NOEND) == nil, 'the page ends well: ' .. j); local parts = J.page(win, j); if j <= 20 and jmode == 'journal' then local q = 0; for _, part in ipairs(parts) do for _, x in ipairs(part.rows) do if x.e then q = q + 1 end end end; ok(q >= 8, 'job ' .. j .. ' has ' .. q) end end
+    J.job = 18; frame(); ok(has('Valoredge frame and head') and has('Strobe'), 'the automaton'); for i = 2, 6 do for id in pairs(ids) do if id == '##way_job_' .. i .. '_1' then frame(id) end end end; menu.close(); cmd('/way job'); J.job = 1; frame(); frame('##way_job_more'); ok(J.job == 2, 'the next job'); frame('##way_job_less'); frame('##way_job_less'); ok(J.job >= 18, 'round'); J.job = nil
+    for _, x in ipairs(J.FRAMES) do for _, id in ipairs(x[3]) do ok(gamenames.items[id] and src.knows(id), 'a part with a place: ' .. id .. ' ' .. tostring(gamenames.items[id])) end end
+    -- what Mistglass may not sell
+    local L, was, got = require('core.link'), rawget(_G, 'vana'), nil; L.hear({ from = 'mistglass', topic = 'keep?', data = true }); ok(L.keep, 'asked')
+    local keep = require('core.keep'); local honey = 4370; keep.list, keep.at = { { plain = bag.plain(gamenames.items[honey]), name = 'Honey', have = 1, quests = { { key = 'a', name = 'One' }, { key = 'b', name = 'Two' } } } }, 1; G.bag = { { honey, 2 } }; bag.update(true)
+    local k = L.keep_list().items; if bag.names[bag.plain(gamenames.items[honey])] then ok(#k == 1 and k[1][1] == honey and k[1][3] == 'One' and k[1][4] == 1, 'the list for Mistglass') end
+    L.keep, G.bag = nil, {}; os.time = realtime
 end
 realprint('frames over 8 ms: ' .. #SLOW .. '  ' .. table.concat(SLOW, '; '):sub(1, 1500)); handlers.unload(); ok(cmds[#cmds]:find('^/unbind'), 'the key is let go'); ok(saved > 0, 'settings saved')
 realprint(string.format('%s/%s: %d checks, %d failed', jmode, look, count, fails)); os.exit(fails == 0 and 0 or 1)

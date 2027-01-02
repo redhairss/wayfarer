@@ -2,7 +2,7 @@
 Wayfarer - ui/window.lua
 The main window: a header with the tabs and a search box, then three columns: the areas, the quests or missions of
 the one picked, and the sheet of the one picked (banner, status, details, steps you can tick, notes, pin to the tracker).
-The full-width pages (RUN, HUNTS, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua.
+The full-width pages (RUN, HUNTS, UNLOCKS, PROGRESS, CURRENCY, STATS) are in ui/pages.lua, CRAFTS in ui/craft.lua.
 ]]
 
 local imgui = require('core.pad').imgui                       -- (ImGui, and the controller walks over it)
@@ -21,6 +21,10 @@ local quick = require('core.quick')
 local hunts = require('core.hunts')
 local go = require('core.go')
 local sources = require('core.sources')
+local wait = require('core.wait')
+local ready = require('core.ready')
+local report = require('core.report')
+local crafts = require('ui.craft')
 
 local W = {}
 
@@ -40,6 +44,7 @@ local TABS = {
     { key = 'here', text = 'THIS ZONE' },
     { key = 'run', text = 'RUN' },
     { key = 'hunts', text = 'HUNTS' },
+    { key = 'crafts', text = 'CRAFTS' },
     { key = 'unlocks', text = 'UNLOCKS' },
     { key = 'progress', text = 'PROGRESS' },
     { key = 'currency', text = 'CURRENCY', server = true },
@@ -97,6 +102,7 @@ function W.set_tick(key, i, on)
     end
     table.sort(out)
     W.cfg.ticks[key] = (#out > 0) and table.concat(out, ',') or nil
+    wait.ticked(key, i, on and true or false)
     changed()
 end
 
@@ -154,7 +160,7 @@ end
 function W.where(id, name)
     local rows = {}
     for i, r in ipairs(sources.of(id, W.ctx.zone_id, W.zone_name)) do
-        rows[i] = { r.text, r.to and function() W.go(r.to) end or nil, r.sub }
+        rows[i] = { r.text, r.to and function() W.go(r.to) end or r.craft and function() crafts.open(W, r.craft) end or nil, r.sub, r.craft and 'Open' or nil }
     end
     if #rows == 0 then rows[1] = { 'No shop, monster or craft that I know', nil, 'A quest, a chest or an event may give it' } end
     menu.choose('Where to get ' .. (name or sources.name(id) or 'it'), rows)
@@ -206,6 +212,7 @@ end
 -- a quest or mission was finished (core/autotick.lua)
 function W.finished(e)
     fame.earned(e)
+    wait.finished(e)
     table.insert(W.cfg.history, e.key .. '|' .. os.time())
     while #W.cfg.history > 40 do table.remove(W.cfg.history, 1) end
     for k in pairs(W.cfg.kills) do
@@ -340,6 +347,7 @@ local function header(dl, x, y, w)
     local tx = x + 14 + (S.inset or 0)
     local shown = tabs()
     local tw = math.min(120, math.floor((w - 28 - 2 * (S.inset or 0)) / #shown) - 4)
+    local tp = S.font(tw < 92 and 'small' or 'body')          -- (many tabs in a narrow window)
     for _, t in ipairs(shown) do
         if S.tab('##way_tab_' .. t.key, t.text, W.cfg.tab == t.key, tx, y + 52, tw, 26) then
             W.cfg.tab = t.key
@@ -348,6 +356,7 @@ local function header(dl, x, y, w)
         end
         tx = tx + tw + 4
     end
+    S.unfont(tp)
     -- search
     local sw = W.search[1] ~= '' and 268 or 300
     imgui.SetCursorScreenPos({ x + w - 354, y + 17 })
@@ -356,7 +365,7 @@ local function header(dl, x, y, w)
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 12)
     imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 12, 4 })
     if imgui.InputTextWithHint then
-        imgui.InputTextWithHint('##way_search', W.cfg.tab == 'hunts' and 'Search monsters, gear, zones...' or 'Search quests, NPCs, rewards...', W.search, 64)
+        imgui.InputTextWithHint('##way_search', W.cfg.tab == 'hunts' and 'Search monsters, gear, zones...' or W.cfg.tab == 'crafts' and 'Search recipes, fish, materials...' or 'Search quests, NPCs, rewards...', W.search, 64)
     else
         imgui.InputText('##way_search', W.search, 64)
     end
@@ -698,6 +707,30 @@ end
 
 local note_for, note_buf = nil, { '' }
 
+-- a battlefield on the way: its rules, what it takes, who is too low
+local function fight_block(e, s)
+    local list = s ~= 'done' and ready.of(e, W.ctx.job) or {}
+    if #list == 0 then return end
+    local function line(c, text, small)
+        local p = small and S.font('small')
+        imgui.PushStyleColor(ImGuiCol_Text, c)
+        imgui.TextUnformatted(text)
+        imgui.PopStyleColor(1)
+        if small then S.unfont(p) end
+    end
+    imgui.Dummy({ 1, 8 })
+    line(S.C.accent, #list > 1 and 'THE FIGHTS' or 'THE FIGHT', true)
+    for i, f in ipairs(list) do
+        if i > 5 then line(S.C.dim, 'and ' .. #list - 5 .. ' more') break end
+        line(S.C.text, (W.zone_name(f.zone) or '?') .. ':  ' .. ready.rules(f))
+        for _, n in ipairs(ready.needs(f)) do
+            line(n.have and S.C.done or S.C.active, (n.key and 'Key item: ' or 'Trade: ') .. n.name .. (n.have and ', you have it' or n.stored > 0 and ', in storage' or ', not yet') .. (f.first and ' (only who opens it)' or ''), true)
+        end
+        local p = s == 'active' and ready.party_line(f, W.ctx.level)
+        if p then line(S.C.active, p, true) end
+    end
+end
+
 local function detail(dl)
     local e = db.by_key[W.cfg.selected or '']
     local x, y = imgui.GetCursorScreenPos()
@@ -804,7 +837,10 @@ local function detail(dl)
         end
     end
 
+    fight_block(e, s)
     local steps = e.steps or {}
+    local wl, wc, ws = nil, nil, nil
+    if s ~= 'done' then wl, wc = wait.line(e); ws = wl and wait.of(e).step end
     if #steps > 0 then
         imgui.Dummy({ 1, 10 })
         local sx, sy = imgui.GetCursorScreenPos()
@@ -847,8 +883,19 @@ local function detail(dl)
                     S.unfont(pc)
                 end
             end
+            if i == ws then                                    -- the clock of a wait
+                local lx, ly = imgui.GetCursorScreenPos()
+                imgui.SetCursorScreenPos({ cx + 28, ly })
+                imgui.PushStyleColor(ImGuiCol_Text, wc)
+                imgui.TextUnformatted(wl)
+                imgui.PopStyleColor(1)
+            end
             imgui.Dummy({ 1, 4 })
         end
+        local rx, ry = imgui.GetCursorScreenPos()
+        if S.button('##way_wrong', 'A step is wrong? Copy it for a report', rx, ry + 4, S.C.dim) then report.copy(W, e.key) end
+        imgui.SetCursorScreenPos({ rx, ry + 36 })
+        imgui.Dummy({ 1, 1 })
     elseif e.kind == 'mission' and db.next_with_steps(e) then
         local nxt = db.next_with_steps(e)
         imgui.Dummy({ 1, 10 })
@@ -911,6 +958,8 @@ local OPTIONS = {
     { 'alert_done', 'Quest complete card', 'A card with the reward when you finish something. Needs Alerts on.' },
     { 'alert_level', 'New level card', 'The quests your new level opens, the ones for a job first. Needs Alerts on.' },
     { 'alert_take', 'Mog House card', 'What your pinned quests need that is still in storage. Needs Alerts on.' },
+    { 'alert_wait', 'Wait is over card', 'When a step told you to wait (the next game day, midnight in Japan) and you can go back. Needs Alerts on.' },
+    { 'alert_ready', 'Before a fight card', 'Level limit, time, what it takes and who is too low, as you enter the area. Needs Alerts on.' },
     { 'alert_miles', 'Milestone cards', 'A card for round numbers, like 1,000 monsters defeated. Needs Alerts and the STATS tab.' },
     { 'hide_scenes', 'Hide during cutscenes', 'Everything of Wayfarer. It also hides while you talk to an NPC.', off = true },
     { 'wallet_on', 'CURRENCY and STATS tabs', 'Only for servers that have the !wallet and !lifestats commands. Most do not.', off = true },
@@ -1044,8 +1093,8 @@ end
 -- the window
 -----------------------------------
 -- what the controller does here (core/pad.lua)
-pad.prefer = { overview = '^##way_[ne][_e]', here = '^##way_e_', update = '^##way_up_later$', hunts = '^##way_hunt_[%u]' }
-local BACK = { ['##way_right'] = '##way_list_scroll', ['##way_sheet'] = '##way_list_scroll', ['##way_hunt_sheet'] = '##way_hunt_list', ['##way_unl_right'] = '##way_unl_left' }
+pad.prefer = { overview = '^##way_[ne][_e]', here = '^##way_e_', update = '^##way_up_later$', hunts = '^##way_hunt_[%u]', crafts = '^##way_cr_[%u]' }
+local BACK = { ['##way_right'] = '##way_list_scroll', ['##way_sheet'] = '##way_list_scroll', ['##way_hunt_sheet'] = '##way_hunt_list', ['##way_unl_right'] = '##way_unl_left', ['##way_cr_sheet'] = '##way_cr_mid', ['##way_cr_mid'] = '##way_cr_left' }
 function pad.hooks.toggle()
     if pad.live() then
         keys.on, menu.on, W.open[1] = nil, nil, false
@@ -1077,9 +1126,9 @@ function pad.hooks.type(buf, size, id)
     if id == '##way_search' then pad.hooks.find() else keys.open('Your note', buf, size) end
 end
 function pad.hooks.find()
-    local hunting = W.cfg.tab == 'hunts'
-    keys.open(hunting and 'Search monsters, gear, zones' or 'Search quests, NPCs, rewards', W.search, 64, function()
-        if W.search[1] ~= '' then pad.jump(hunting and '^##way_hunt_[%u]' or '^##way_e_') end
+    local hunting, making = W.cfg.tab == 'hunts', W.cfg.tab == 'crafts'
+    keys.open(hunting and 'Search monsters, gear, zones' or making and 'Search recipes, fish, materials' or 'Search quests, NPCs, rewards', W.search, 64, function()
+        if W.search[1] ~= '' then pad.jump(hunting and '^##way_hunt_[%u]' or making and '^##way_cr_r_' or '^##way_e_') end
     end)
 end
 pad.hooks.key = keys.key
@@ -1152,7 +1201,7 @@ function W.draw()
         local top = 98
         local ch = h - top - 14 - ((pad.seen or pad.on) and 28 or 0)          -- (room for the buttons' line, once a controller was used)
         if pad.seen or pad.on then footer(dl, x + 24, y + h - 26 - (S.inset or 0) / 2) end
-        local full = cfg.tab == 'hunts' and pages.hunts or W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
+        local full = (cfg.tab == 'hunts' or cfg.tab == 'crafts') and pages[cfg.tab] or W.search[1] == '' and (cfg.tab == 'settings' and settings_page or pages[cfg.tab])
         if full then
             imgui.SetCursorScreenPos({ x + 24, y + top })
             S.child('##way_page_' .. cfg.tab, { w - 48, ch })

@@ -1,6 +1,6 @@
 addon.name    = 'wayfarer'
 addon.author  = 'redhairss'
-addon.version = '1.15.0'
+addon.version = '1.16.0'
 addon.desc    = 'Wayfarer: your quests and missions, an on-screen tracker and alerts, and a guide to the next step.'
 addon.link    = 'https://github.com/redhairss/wayfarer'
 
@@ -15,6 +15,9 @@ Wayfarer, a quest and mission journal for XI Forever Offline (GPLv3, see LICENSE
   /way where <item>   who sells an item, what drops it, where it is found
   /way go <name>      the arrow to anyone, any zone or any monster (again without a name: stop)
   /way keep           the items you carry that a quest still wants
+  /way craft <words>  what to craft, fish or gather at your skill, and how
+  /way job            everything for your job in order: unlock, armor, weapon skills, limits
+  /way wrong          copies the step you are on, to report that it is wrong
   /way run            plan your pinned quests as one trip and follow it (again: stop)
   /way reward <words> the quests that give it
   /way guide          show or hide the quest arrow ("Guide me" on a quest picks which one it follows)
@@ -72,6 +75,9 @@ local sources = require('core.sources')
 local go = require('core.go')
 local keep = require('core.keep')
 local news = require('core.news')
+local wait = require('core.wait')
+local ready = require('core.ready')
+local report = require('core.report')
 
 local defaults = T{
     tab = 'overview',
@@ -93,6 +99,10 @@ local defaults = T{
     levels = T{},            -- the highest level seen of each job: j<job> (core/news.lua)
     alert_take = true,       -- a card in the Mog House: what your pinned quests need from storage
     alert_level = true,      -- a card for a new level: the quests it opens
+    alert_wait = true,       -- a card when a wait is over (core/wait.lua)
+    alert_ready = true,      -- a card as you enter a battlefield's area (core/ready.lua)
+    waits = T{},             -- the waits running: when they end
+    craft = 1,               -- the one open on the CRAFTS tab
     unpin_done = true,       -- what is finished leaves the tracker
     reopen = false,          -- started again from the SETTINGS tab: open the window there
     hide_scenes = false,     -- nothing on screen during a cutscene (the game says the same while you talk to an NPC)
@@ -165,6 +175,9 @@ local function use(s)
     end
     window.cfg = cfg
     graph.cfg, fame.cfg, unlocks.cfg, sources.cfg, pad.cfg = cfg, cfg, cfg, cfg, cfg
+    wait.cfg = cfg
+    wait.reset()
+    ready.reset()
     keep.reset()
     news.reset()
     go.on = nil
@@ -519,6 +532,15 @@ function command(e)
     elseif sub == 'keep' then
         cfg.tab, window.search[1], window.open[1] = 'run', '', true
         window.changed()
+    elseif sub == 'craft' or sub == 'crafts' then
+        window.search[1] = table.concat(args, ' ', 3)
+        cfg.tab, window.open[1] = 'crafts', true
+        window.changed()
+    elseif sub == 'job' or sub == 'jobs' then
+        cfg.tab, cfg.unlock_page, window.search[1], window.open[1] = 'unlocks', 'job', '', true
+        window.changed()
+    elseif sub == 'wrong' or sub == 'report' then
+        report.copy(window)
     elseif sub == 'run' then
         if #cfg.pins == 0 then
             say('Pin some quests first: right-click one in the QUESTS tab.')
@@ -595,6 +617,8 @@ function command(e)
             '/way hunt WORDS finds a notorious monster you call with an item, by its name or its gear.',
             '/way where ITEM tells who sells it and what drops it. /way go NAME leads you to anyone, any zone or monster.',
             '/way keep lists what you carry that a quest still wants, so you do not sell it.',
+            '/way craft WORDS tells how to make or catch something, /way craft alone what raises your skill. /way job is all about your job.',
+            '/way wrong copies the step you are on, to report that it is wrong.',
             '/way run plans your pinned quests as one trip. /way quick 15 finds a trip of 15 minutes, again ends it.',
             'On or off: /way tracker, alerts, guide, guide mark, guide line, autotick, cutscene',
             '/way pad opens the window for the controller (for a macro; ' .. pad.open_name() .. ' does the same).',
@@ -617,7 +641,7 @@ end
 local PARTS = {
     { 'item reading', function() bag.update() end },
     { 'quick trip', function() quick.update(window) end },
-    { 'keep list', function() if window.open[1] and cfg.tab == 'run' then keep.update(window) end end },
+    { 'keep list', function() if window.open[1] and cfg.tab == 'run' or link.keep then keep.update(window) end end },
     { 'run planner', function() plan.update(window, zone_name) end },
     { 'window', function() window.draw() end, true },
     { 'tracker', function() tracker.draw(window) end, true },
@@ -626,6 +650,8 @@ local PARTS = {
     { 'keyboard', function() keys.draw() end, true },
     { 'arrow', function() arrow.draw(window, zone_name) end, true },
     { 'news', function() news.update(window, alerts.card) end },
+    { 'wait clock', function() wait.update(window, alerts.card) end },
+    { 'fight check', function() ready.update(window, alerts.card) end },
     { 'alerts', function() alerts.update(window); alerts.draw(window) end, true },
     { 'updater', function()
         update.background(cfg, state.loaded, say, settings.save)

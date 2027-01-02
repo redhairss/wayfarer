@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes cdata/sources.lua: who sells an item, what drops it, where it is gathered or fished and who crafts it, from the
-server's own files (LandSandBoat, GPLv3).   usage: build_sources.py <server folder> <wayfarer folder>   (needs pyyaml)
+server's own files (LandSandBoat, GPLv3).   usage: build_sources.py <server folder> <wayfarer folder>   (needs pyyaml and luajit;
+run build_guides.py first, for who crafts an item)
 A server owner's own changes (modules/custom) are left out, except the optional jobs that come with the server."""
-import os, re, sys, glob, yaml
+import json, os, re, subprocess, sys, glob, yaml
 S, addon = sys.argv[1:3]; L = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 rd = lambda p: open(f'{S}/{p}', encoding='utf-8', errors='replace').read()
 flat = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
@@ -93,13 +94,45 @@ def stock(text): return [(enum[a], int(b), int(c or 0)) for a, b, c in re.findal
 regions = {m[1]: stock(m[2]) for m in re.finditer(r'\[xi\.region\.(\w+)\]\s*=\s*\{(.*?)\n    \}', block(G, 'regionalStockTable ='), re.S)}
 vendors = dict(re.findall(r"\['([^']+?)\s*'\s*\]\s*=\s*\{\s*xi\.region\.(\w+)", block(G, 'regionalVendorTable =')))
 guild = {m[1]: re.findall(r'xi\.item\.(\w+),\s*(\d+)', m[2]) for m in re.finditer(r'\[xi\.skill\.(\w+)\]\s*=\s*\{(.*?)\n    \}', block(G, 'xi.shop.generalGuildStock ='), re.S)}
-D = rd('scripts/data/guild_shops.lua'); gs, alias = {}, {}
-for m in re.finditer(r"\n    \['([^']+)'\]\s*=\s*\{(.*?)\n    \}", D, re.S):
-    gs[m[1]] = [(a, int(b)) for a, b in re.findall(r'id = xi\.item\.(\w+),.*?targetStock = (\d+)', m[2])]
-    s = re.search(r"sharedStock\s*=\s*'([^']+)'", m[2])
-    if s: alias[m[1]] = s[1]
+# the guilds: the data files are run, the era's changes too. Only what a guild stocks itself; the rest it resells once a player sold it there
+LUA = r"""
+local S = arg[1]; local real = require
+package.preload['modules/module_utils'] = function() return true end
+require = function(n) if n:find('^scripts/') or n:find('^modules/') then return true end return real(n) end
+local any = setmetatable({}, { __index = function(_, k) return k end })
+xi = { item = {}, data = {}, day = any, zone = any, skill = any, expansion = any, pre = function() return true end }
+for l in io.lines(S .. '/scripts/enum/item.lua') do local a, b = l:match('^%s+([A-Z0-9_]+)%s*=%s*(%d+)'); if a then xi.item[a] = tonumber(b) end end
+super = function() end
+Module = { new = function() return { addOverride = function(_, name, fn) if name == 'xi.server.onServerStart' then setfenv(fn, _G)() end end } end }
+local r = dofile(S .. '/scripts/data/guild_shops.lua'); xi.data.guildShops = xi.data.guildShops or r
+dofile(S .. '/modules/phoenix/lua/data/era_guild_shops.lua')
+for name, shop in pairs(xi.data.guildShops) do
+    local from = shop.sharedStock and xi.data.guildShops[shop.sharedStock] or shop
+    for _, c in ipairs(from.stock or {}) do if (c.initial or 0) > 0 or (c.restockRate or 0) > 0 then print(name .. ' ' .. c.id) end end
+end
+"""
+run = subprocess.run(['luajit', '-e', LUA.replace('arg[1]', '%r' % S)], capture_output=True, text=True)
+if run.returncode: sys.exit('the guild shops: ' + run.stderr)
+gs = {}
+for l in run.stdout.split('\n'):
+    if l: gs.setdefault(l.split()[0], []).append(int(l.split()[1]))
+# shops with another stock while the later expansions are off (the lowest of them is the one that counts)
+OFF = ['WOTG', 'ACP', 'AMK', 'ASA', 'ABYSSEA', 'VOIDWATCH', 'SOA', 'ROV', 'TVR']
+era, era_guild = {}, set()
+for f in sorted(glob.glob(f'{S}/modules/era/lua/zones/**/*.lua', recursive=True) + glob.glob(f'{S}/modules/phoenix/lua/zones/**/*.lua', recursive=True)):
+    t = open(f, encoding='utf-8', errors='replace').read(); pre = re.search(r"Module:new\('[^']*',\s*xi\.pre\(xi\.expansion\.(\w+)\)", t)
+    for m in re.finditer(r"\n\w+:(addOverride\w*)\('xi\.zones\.(\w+)\.npcs\.([^']+?)\.onTrigger',(.*?)(?=\n\w+:add|\nreturn)", t, re.S):
+        who, b = (flat(m[2]), m[3]), m[4]
+        if 'guildShops.onTrigger' in b: era_guild.add(who)
+        if 'xi.shop.' not in b: continue
+        if m[1] == 'addOverride':
+            if pre is None or pre[1] in OFF: era[who] = b
+        else:
+            parts = [(OFF.index(x), y) for x, y in re.findall(r'\[xi\.expansion\.(\w+)\] = (.*?)(?=\n    \[xi\.expansion|\Z)', b, re.S) if x in OFF]
+            if parts: era[who] = min(parts)[1]
 for f in sorted(glob.glob(f'{S}/scripts/zones/*/npcs/*.lua')):
-    t = open(f, encoding='utf-8', errors='replace').read(); who = os.path.basename(f)[:-4]
+    t = open(f, encoding='utf-8', errors='replace').read(); who = os.path.basename(f)[:-4]; at = (flat(f.split('/zones/')[1].split('/')[0]), who)
+    t = era.pop(at, t)
     if 'xi.shop.general(' in t or 'xi.shop.nation(' in t:
         for i, p, rank in stock(t): seller(f, i, p, 'n' if rank and 'xi.shop.nation(' in t and rank < 3 else '')
     if 'handleRegionalShop' in t:
@@ -107,9 +140,9 @@ for f in sorted(glob.glob(f'{S}/scripts/zones/*/npcs/*.lua')):
     if 'generalGuild(' in t:
         k = re.search(r'xi\.skill\.(\w+)', t)
         for a, p in guild.get(k[1], []) if k else []: seller(f, enum[a], int(p), 'g')
-    if 'guildShops.onTrigger' in t:
-        for a, want in gs.get(alias.get(who, who), []):
-            if want > 0 and a in enum: seller(f, enum[a], 0, 'g')
+    if 'guildShops.onTrigger' in t or at in era_guild:
+        for i in gs.get(who, []): seller(f, i, 0, 'g')
+if era: print('vendors with no script of their own:', sorted(era))
 # ---- gathering, fishing, crafting
 H = rd('scripts/globals/hobbies/helm/data.lua')
 for m in re.finditer(r'\n    \[xi\.helmType\.(\w+)\]\s*=\s*\{(.*?)\n    \}', H, re.S):
@@ -124,11 +157,10 @@ for z, _, g in rows('fishing_catch', 'fishing_catch'):
     for fish in group.get(g, ()):
         if use_zone(z): add(fish, 'f', (z,))
 CRAFT = ['Woodworking', 'Smithing', 'Goldsmithing', 'Clothcraft', 'Leathercraft', 'Bonecraft', 'Alchemy', 'Cooking']
-for m in re.finditer(r'^INSERT INTO `synth_recipes` VALUES \((.*)', rd('sql/synth_recipes.sql'), re.M):
-    v = re.findall(r"'(?:[^'\\]|\\.)*'|[^,()]+", m[1])
-    if int(v[1]): continue                                     # (taking things apart)
-    k = [int(x) for x in v[3:11]]; best = max(range(8), key=lambda n: k[n])
-    add(int(v[21]), 'c', (CRAFT[best], k[best]))
+for k, part in enumerate(re.findall(r'^\{\n(.*?)^\},', open(f'{addon}/cdata/recipes.lua').read().split('D.fish')[0], re.S | re.M)):
+    for r in re.findall(r"^'(.*)',$", part, re.M):
+        v = r.split('|')
+        for i in {v[4], v[6]} - {''}: add(int(i), 'c', (CRAFT[k], int(v[0])))
 # ---- write: one line of text an item, read only when somebody asks
 people, monsters = {}, {}
 num = lambda t, r: t.setdefault(r, len(t) + 1)

@@ -20,6 +20,7 @@ local guide = require('core.guide')
 local needs = require('core.needs')
 local bag = require('core.bag')
 local hunts = require('core.hunts')
+local wait = require('core.wait')
 
 local T = {}
 
@@ -104,8 +105,8 @@ T.tick, T.active = tick, in_progress
 local function talked(win, who, say)
     local key = db.norm(who)
     for _, e in ipairs(in_progress(win.ctx.level)) do
-        local _, step = db.current_step(e, win.cfg.ticks)
-        if step and names(step)[key] then
+        local i, step = db.current_step(e, win.cfg.ticks)
+        if step and names(step)[key] and not wait.holds(e, i) then      -- (too early: they have nothing for you yet)
             tick(win, e, 'talked to ' .. who, say)
         end
     end

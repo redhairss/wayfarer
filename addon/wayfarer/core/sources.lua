@@ -40,6 +40,8 @@ end
 
 local function shown(zone_id) return zone_id and (not data().later[zone_id] or (R.cfg and R.cfg.all_eras)) end
 
+R.shown = shown
+
 -- every person and monster there is, for /way go
 function R.everyone(each)
     for n = 1, #data().people do local p = person(n); if shown(p.zone_id) then each(p) end end
@@ -99,8 +101,18 @@ function R.of(id, here, zone_name_of)
         for i = 1, math.min(3, #fished) do z[i] = zone(fished[i]) end
         out[#out + 1] = { text = 'Fishing', sub = table.concat(z, ', ') .. (#fished > 3 and ' and more' or '') }
     end
-    if crafted then out[#out + 1] = { text = 'Crafted', sub = crafted[1] .. ' ' .. crafted[2] } end
+    if crafted then out[#out + 1] = { text = 'Crafted', sub = crafted[1] .. ' ' .. crafted[2], craft = id } end
     return out
+end
+
+-- the lowest price in a shop that always has it
+function R.price(id)
+    local best
+    for a, b in (data().items[id] or ''):gmatch('[| ]s(%d+),(%d+)%f[%s%z]') do
+        b = tonumber(b)
+        if b > 0 and shown(person(tonumber(a)).zone_id) and (best == nil or b < best) then best = b end
+    end
+    return best
 end
 
 -- "pot_of_honey" -> "Honey", or the game's own name when it is known

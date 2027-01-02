@@ -23,6 +23,7 @@ function M.rows(win, key)
     end
     rows[#rows + 1] = { 'Open it', function() win.search[1] = ''; win.select(key) end }
     rows[#rows + 1] = { cfg.notes[key] and 'Edit your note' or 'Write a note', function() win.search[1] = ''; win.write_note(key) end }
+    rows[#rows + 1] = { 'Report a wrong step', function() require('core.report').copy(win, key) end }
     if at and at > 1 then
         rows[#rows + 1] = { 'Move to the top', function() win.pin_first(key) end }
     end
@@ -31,7 +32,7 @@ function M.rows(win, key)
     return rows
 end
 
--- a list of its own: rows = { { text, what a click does (nil: nothing), small words under it }, ... }
+-- a list of its own: rows = { { text, what a click does (nil: nothing), small words under it, what a click is called (Guide) }, ... }
 function M.choose(title, rows)
     M.show(nil)
     M.on.title, M.on.rows = title, rows
@@ -85,7 +86,7 @@ function M.draw(win)
             if r[3] then
                 local p3 = S.font('small')
                 dl:AddText({ x + 14 + ins, ry + 22 }, S.col(S.C.dim), S.fit(r[3], w - 28 - ins * 2))
-                if hot and r[2] then dl:AddText({ x + w - 62 - ins, ry + 6 }, S.col(S.C.accent), 'Guide') end
+                if hot and r[2] then dl:AddText({ x + w - 62 - ins, ry + 6 }, S.col(S.C.accent), r[4] or 'Guide') end
                 S.unfont(p3)
             end
         end

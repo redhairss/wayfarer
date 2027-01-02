@@ -2186,23 +2186,23 @@ return { replace=true, quests={
     "Speak with Rycharde in Mhaura (H-8) to begin the quest. He needs your help to find some dhalmel meat.",
     "Obtain 2 Dhalmel Meat.",
     "Trade both Dhalmel Meat together to Rycharde in Mhaura (H-8) to complete the quest. You receive 1,500 gil and the title Purveyor in Training." }},
-  ["q:other:1"]={name="Way of the Cook", npc="Rycharde", zone="Mhaura", fields={loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
+  ["q:other:1"]={name="Way of the Cook", npc="Rycharde", zone="Mhaura", fields={prereq="Rycharde the Chef", loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
     "Wait 8 game days (almost 8 real hours) after completing Rycharde the Chef. You need Windurst fame 3.",
     "Speak with Rycharde in Mhaura (H-8) to begin the quest. He needs a beehive chip and some dhalmel meat.",
     "Obtain a Beehive Chip and a Dhalmel Meat.",
     "Trade the Beehive Chip and the Dhalmel Meat together to Rycharde in Mhaura (H-8). You receive 1,500 gil within three game days, or 1,000 gil if you take longer, and the title One-Star Purveyor." }},
-  ["q:other:2"]={name="Unending Chase", npc="Rycharde", zone="Mhaura", fields={loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
+  ["q:other:2"]={name="Unending Chase", npc="Rycharde", zone="Mhaura", fields={prereq="Way of the Cook", loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
     "Wait 8 game days (almost 8 real hours) after completing Way of the Cook. You need Windurst fame 3.",
     "Speak with Rycharde in Mhaura (H-8) to begin the quest. He wants an ingredient called a puffball.",
     "Obtain a Puffball.",
     "Trade the Puffball to Rycharde in Mhaura (H-8) to complete the quest. You receive 2,100 gil and the title Two-Star Purveyor." }},
-  ["q:other:3"]={name="His Name Is Valgeir", npc="Rycharde", zone="Mhaura", fields={loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
+  ["q:other:3"]={name="His Name Is Valgeir", npc="Rycharde", zone="Mhaura", fields={prereq="Unending Chase", loc="Mhaura (H-8)", req="Fame 3 (Windurst)"}, same=0, steps={
     "Wait 3 game days (about 3 real hours) after completing Unending Chase. You need Windurst fame 3.",
     "Speak with Rycharde in Mhaura (H-8). He gives you an Aragoneu pizza to deliver to his father, Valgeir, in Selbina.",
     "Rycharde pays your fare for the next Ferry between Mhaura and Selbina if you choose to take it.",
     "Speak with Valgeir in Selbina (I-8) to deliver the pizza.",
     "Return to Rycharde in Mhaura (H-8) for your reward, the Map of the Toraimarai Canal." }},
-  ["q:other:4"]={name="Expertise", npc="Take", zone="Mhaura", fields={req="Fame 3 (Windurst)"}, same=0, steps={
+  ["q:other:4"]={name="Expertise", npc="Take", zone="Mhaura", fields={prereq="His Name Is Valgeir", req="Fame 3 (Windurst)"}, same=0, steps={
     "Wait 8 game days (almost 8 real hours) after completing His Name Is Valgeir. You need Windurst fame 3.",
     "Speak with Take in Mhaura (I-8), inside the Sailor's Stay. She wants you to bring back one of Valgeir's dishes from Selbina.",
     "Speak with Valgeir in Selbina (I-8), inside the Shepherd's Muster.",
@@ -2210,12 +2210,12 @@ return { replace=true, quests={
     "Trade the Scream Fungus and the Land Crab Meat together to Valgeir in Selbina (I-8).",
     "Wait one full game day (about an hour), then speak with Valgeir in Selbina (I-8) again to receive the key item Land crab bisque.",
     "Speak with Take in Mhaura (I-8) for your reward, the Tableware Set, and the title Three-Star Purveyor." }},
-  ["q:other:5"]={name="The Clue", npc="Rycharde", zone="Mhaura", fields={loc="Mhaura (H-8)", req="Fame 5 (Windurst)"}, same=0, steps={
+  ["q:other:5"]={name="The Clue", npc="Rycharde", zone="Mhaura", fields={prereq="Expertise", loc="Mhaura (H-8)", req="Fame 5 (Windurst)"}, same=0, steps={
     "Wait 8 game days (almost 8 real hours) after completing Expertise. You need Windurst fame 5.",
     "Speak with Rycharde in Mhaura (H-8) to begin the quest. He seeks an ingredient known as Crawler's Eggs.",
     "Obtain 4 Crawler Eggs.",
     "Trade all four Crawler Eggs together to Rycharde in Mhaura (H-8) to complete the quest. You receive 3,000 gil and the title Four-Star Purveyor." }},
-  ["q:other:6"]={name="The Basics", npc="Rycharde", zone="Mhaura", fields={loc="Mhaura (H-8)", req="Fame 5 (Windurst)"}, same=0, steps={
+  ["q:other:6"]={name="The Basics", npc="Rycharde", zone="Mhaura", fields={prereq="The Clue", loc="Mhaura (H-8)", req="Fame 5 (Windurst)"}, same=0, steps={
     "Wait 8 game days (almost 8 real hours) after completing The Clue. You need Windurst fame 5.",
     "Speak with Rycharde in Mhaura (H-8), who gives you Mhauran couscous for Valgeir in Selbina.",
     "Rycharde offers to buy you a ticket for the next Ferry between Mhaura and Selbina, but you can travel to Selbina any way you choose.",

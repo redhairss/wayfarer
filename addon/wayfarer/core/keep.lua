@@ -10,7 +10,7 @@ local needs = require('core.needs')
 local K = { list = {} }                                        -- { { name, have, quests = { { key, name }, ... } }, ... }
 local sig, job, want = nil, nil, nil
 
-function K.reset() sig, job, want, K.list = nil, nil, nil, {} end
+function K.reset() sig, job, want, K.at, K.list = nil, nil, nil, nil, {} end
 
 -- what every unfinished quest still asks for: plain name -> { name, quests }
 local function read(cfg, ctx)
